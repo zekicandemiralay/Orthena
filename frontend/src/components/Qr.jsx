@@ -126,7 +126,8 @@ function decodeFromCanvas(canvas, ctx) {
  * Camera QR scanner (getUserMedia + jsQR, no native plugin — the Android
  * WebView asks for the camera permission itself). Falls back to reading a photo.
  */
-export function QrScanner({ onResult, onClose }) {
+/** The camera, reading QR codes. `parse` turns a code's text into a result, or null when it isn't one of ours. */
+export function QrScanner({ onResult, onClose, parse = parseActivationQr }) {
   const { t } = useTranslation();
   const video = useRef(null);
   const canvas = useRef(null);
@@ -139,7 +140,7 @@ export function QrScanner({ onResult, onClose }) {
     let stopped = false;
     let last = 0;
     const handle = (text) => {
-      const parsed = parseActivationQr(text);
+      const parsed = parse(text);
       if (parsed) {
         stopped = true;
         onResult(parsed);
@@ -185,7 +186,7 @@ export function QrScanner({ onResult, onClose }) {
       cancelAnimationFrame(raf);
       stream?.getTracks().forEach((tr) => tr.stop());
     };
-  }, [onResult]);
+  }, [onResult, parse]);
 
   const fromPhoto = async (file) => {
     if (!file) return;
@@ -200,7 +201,7 @@ export function QrScanner({ onResult, onClose }) {
       ctx.drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(url);
       const code = decodeFromCanvas(c, ctx);
-      const parsed = code?.data ? parseActivationQr(code.data) : null;
+      const parsed = code?.data ? parse(code.data) : null;
       if (parsed) onResult(parsed);
       else setBad(true);
     };

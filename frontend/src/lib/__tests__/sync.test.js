@@ -62,6 +62,7 @@ beforeAll(async () => {
 
   // A provider (this device) with one client.
   S.provider = await login('admin', 'admin-pass-1', 'provider');
+  await consent(S.provider); // providers acknowledge the notice and terms too
   const p = await http('POST', '/api/provider/clients', { username: 'ali.veli', first_name: 'Ali' }, S.provider);
   S.clientId = p.data.client_id;
   S.client = await activate('ali.veli', p.data.activation.code, 'client-pass-1');

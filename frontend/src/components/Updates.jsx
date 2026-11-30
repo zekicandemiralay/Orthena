@@ -5,6 +5,8 @@ import { Button, Spinner } from './ui';
 import { toast } from '../store/uiStore';
 import {
   RELEASES_URL,
+  STORE_BUILD,
+  storeUrl,
   checkForUpdate,
   compareVersions,
   hasUpdate,
@@ -57,6 +59,24 @@ export function UpdateSection({ Section, Item }) {
           <p className="text-sm text-neutral-600 dark:text-neutral-300">{t('updates.webAlwaysCurrent')}</p>
           <Button size="sm" variant="secondary" icon="link" className="mt-3" onClick={() => openExternal(RELEASES_URL)}>
             {t('updates.getApps')}
+          </Button>
+        </Item>
+      </Section>
+    );
+  }
+
+  if (STORE_BUILD) {
+    // Google Play / the App Store update the app; this only shows the version.
+    return (
+      <Section title={t('updates.title')} icon="refresh">
+        <Item className="flex items-center justify-between text-sm">
+          <span className="text-neutral-500">{t('updates.installed')}</span>
+          <span className="font-medium tabular-nums">{s.current ? `v${s.current}` : '—'}</span>
+        </Item>
+        <Item>
+          <p className="text-sm text-neutral-600 dark:text-neutral-300">{t('updates.byStore')}</p>
+          <Button size="sm" variant="secondary" icon="link" className="mt-3" onClick={() => openExternal(storeUrl())}>
+            {t('updates.openStore')}
           </Button>
         </Item>
       </Section>
@@ -147,7 +167,7 @@ export function RequiredUpdateGate() {
         <h1 className="text-xl font-semibold">{t('updates.requiredTitle')}</h1>
         <p className="mt-2 text-sm leading-relaxed text-neutral-400">{t('updates.requiredBody', { current: blocked.current })}</p>
         <Button size="lg" className="mt-6 w-full" icon="refresh" onClick={() => install(t, s.url, s.latest || blocked.min)}>
-          {s.latest ? t('updates.installVersion', { version: s.latest }) : t('updates.install')}
+          {STORE_BUILD ? t('updates.openStore') : s.latest ? t('updates.installVersion', { version: s.latest }) : t('updates.install')}
         </Button>
         <button type="button" onClick={check} className="mt-4 text-xs text-neutral-500 underline-offset-2 hover:underline">
           {t('updates.checkAgainDone')}

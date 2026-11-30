@@ -1,6 +1,7 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Icon from './Icons';
+import { appForKind, appName } from '../lib/appRole';
 import { Avatar, IconButton } from './ui';
 import { useMe, useOutboxCount, useUnreadCount } from '../lib/hooks';
 import { useSyncStore, syncNow } from '../lib/sync';
@@ -125,9 +126,9 @@ export default function AppShell({ children }) {
       {/* Sidebar (tablets / computers) */}
       <aside className="sticky top-0 hidden h-screen w-60 flex-shrink-0 flex-col border-r border-neutral-200 bg-neutral-50/70 px-3 py-4 md:flex dark:border-neutral-800 dark:bg-neutral-900/50">
         <div className="mb-6 flex items-center gap-2.5 px-2">
-          <img src="/logo.png" alt="" className="h-9 w-9 rounded-xl" />
+          <img src={me?.kind === 'provider' ? '/logo-pro.png' : '/logo.png'} alt="" className="h-9 w-9 rounded-xl" />
           <div className="min-w-0 leading-tight">
-            <div className="truncate font-semibold">{t('app.name')}</div>
+            <div className="truncate font-semibold">{appName(appForKind(me?.kind))}</div>
             <div className="text-xs text-neutral-500">{me?.kind === 'provider' ? t('auth.asProvider') : t('auth.asClient')}</div>
           </div>
         </div>
@@ -167,6 +168,7 @@ export default function AppShell({ children }) {
 
       <div className="flex min-w-0 flex-1 flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
         <UpdateBanner />
+        <VerifyBanner />
         {children}
       </div>
 
@@ -202,6 +204,26 @@ export default function AppShell({ children }) {
           </NavLink>
         ))}
       </nav>
+    </div>
+  );
+}
+
+/**
+ * An account that signed up but hasn't confirmed its email yet: providers
+ * can't add clients, clients can't join businesses until they do.
+ */
+function VerifyBanner() {
+  const { t } = useTranslation();
+  const me = useMe();
+  const navigate = useNavigate();
+  if (!me || me.trusted !== false || !me.email) return null;
+  return (
+    <div className="flex items-center gap-3 border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-100" data-testid="verify-banner">
+      <Icon name="mail" size={18} className="flex-shrink-0" />
+      <span className="min-w-0 flex-1">{me.kind === 'provider' ? t('verify.bannerPro') : t('verify.bannerClient')}</span>
+      <button type="button" onClick={() => navigate('/verify-email')} className="flex-shrink-0 rounded-full bg-amber-600 px-3 py-1 text-xs font-semibold text-white">
+        {t('verify.bannerAction')}
+      </button>
     </div>
   );
 }

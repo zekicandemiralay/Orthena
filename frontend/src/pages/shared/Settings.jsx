@@ -18,8 +18,9 @@ import { refreshPosition, useWeatherLocation } from '../../lib/weather/store';
 import { setLanguage } from '../../i18n';
 import { isNative } from '../../lib/native';
 import { UpdateSection } from '../../components/Updates';
-import usePrivacy, { loadPrivacy, withdrawConsent } from '../../store/privacyStore';
-import { clearSynced, setMeta } from '../../lib/db';
+import usePrivacy, { loadPrivacy } from '../../store/privacyStore';
+import { JoinLinkModal } from '../../components/JoinLinkCard';
+import ConnectProvider from '../../components/ConnectProvider';
 import { publicOrigin } from '../../lib/apiUrl';
 import { openExternal } from '../../lib/native';
 import { auditLine } from '../../lib/auditText';
@@ -91,7 +92,7 @@ export default function Settings() {
               <div className="truncate text-lg font-semibold">{mine?.name}</div>
               <div className="truncate text-sm text-neutral-500">@{me?.username}</div>
               <div className="mt-1 flex gap-1.5">
-                <Badge tone="accent" icon={isProvider ? 'stethoscope' : 'user'}>
+                <Badge tone="accent" icon={isProvider ? 'briefcase' : 'user'}>
                   {isProvider ? t('auth.asProvider') : t('auth.asClient')}
                 </Badge>
                 {me?.is_admin && <Badge tone="info">{t('admin.badge')}</Badge>}
@@ -105,6 +106,7 @@ export default function Settings() {
           {isProvider ? (
             <Section title={t('settings.practice')} icon="venue">
               <LinkItem icon="venue" label={t('venues.title')} sub={t('settings.venuesSub')} onClick={() => navigate('/settings/venues')} />
+              <LinkItem icon="qr" label={t('joinLink.cardTitle')} sub={t('joinLink.cardText')} onClick={() => setModal('join')} />
               {me?.is_admin && <LinkItem icon="shield" label={t('admin.title')} sub={t('admin.sub')} onClick={() => navigate('/settings/admin')} />}
             </Section>
           ) : (
@@ -113,7 +115,7 @@ export default function Settings() {
 
           <NotificationSettings isProvider={isProvider} />
 
-          {!isProvider && <PrivacySettings />}
+          <PrivacySettings />
 
           <Section title={t('settings.appearance')} icon="globe">
             <Item className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -172,6 +174,7 @@ export default function Settings() {
           <UpdateSection Section={Section} Item={Item} />
 
           <Section title={t('settings.security')} icon="lock">
+            <EmailItem />
             <LinkItem icon="key" label={t('settings.changePassword')} onClick={() => setModal('password')} />
             <Item className="flex items-center justify-between">
               <span className="text-[15px]">{t('settings.syncStatus')}</span>
@@ -204,7 +207,29 @@ export default function Settings() {
         )}
       </Modal>
       <ChangePassword open={modal === 'password'} onClose={() => setModal(null)} />
+      {isProvider && <JoinLinkModal open={modal === 'join'} onClose={() => setModal(null)} />}
     </>
+  );
+}
+
+/** The sign-in email: shown with its state; add, change or confirm it. */
+function EmailItem() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const me = useMe();
+  const verified = me?.email_verified;
+  return (
+    <button type="button" onClick={() => navigate('/verify-email')} className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition hover:bg-neutral-50 dark:hover:bg-neutral-800/50" data-testid="email-item">
+      <Icon name="mail" size={20} className="text-neutral-500" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px]">{me?.email || t('settings.addEmail')}</span>
+        <span className={`block text-xs ${me?.email && !verified ? 'text-amber-600' : 'text-neutral-500'}`}>
+          {!me?.email ? t('settings.addEmailSub') : verified ? t('settings.emailVerified') : t('settings.emailNotVerified')}
+        </span>
+      </span>
+      {me?.email && verified && <Icon name="check-circle" size={18} className="text-emerald-500" />}
+      <Icon name="chevron-right" size={18} className="text-neutral-300" />
+    </button>
   );
 }
 
@@ -250,8 +275,11 @@ function MyProviders() {
   const [picking, setPicking] = useState(null);
   const venues = useVenues(picking?.link.provider_id);
   return (
-    <Section title={t('settings.myProviders')} icon="stethoscope">
+    <Section title={t('settings.myProviders')} icon="briefcase">
       {!providers.length && <Item className="text-sm text-neutral-500">{t('home.noProvidersText')}</Item>}
+      <Item>
+        <ConnectProvider compact />
+      </Item>
       {providers.map((d) => (
         <button key={d.link.id} type="button" onClick={() => setPicking(d)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-neutral-50 dark:hover:bg-neutral-800/50">
           <Avatar name={d.name} photo={d.profile?.photo} size={40} />
@@ -406,11 +434,14 @@ function NotificationSettings({ isProvider }) {
 function PrivacySettings() {
   const { t, i18n } = useTranslation();
   const fmt = useFmt();
+  const navigate = useNavigate();
   const me = useMe();
+  const deleteAccount = useAuthStore((x) => x.deleteAccount);
   const { texts, status } = usePrivacy();
-  const [modal, setModal] = useState(null); // 'notice' | 'log'
+  const [modal, setModal] = useState(null); // 'notice' | 'terms' | 'log' | 'delete'
   const [busy, setBusy] = useState(null);
   const lang = i18n.language?.startsWith('en') ? 'en' : 'tr';
+  const isProvider = me?.kind === 'provider';
   const fail = (e) => toast(errorText(t, e, t('auth.needsConnection')), { kind: 'error' });
 
   useEffect(() => {
@@ -429,67 +460,45 @@ function PrivacySettings() {
       setBusy(null);
     }
   }
-  async function requestDeletion() {
-    const res = await ask({
-      title: t('privacy.deleteTitle'),
-      message: t('privacy.deleteMsg'),
-      confirmLabel: t('privacy.deleteSend'),
-      danger: true,
-      input: { label: t('privacy.deleteNote'), optional: true, multiline: true },
-    });
-    if (!res) return;
-    try {
-      await api('/api/privacy/deletion-request', { method: 'POST', body: { note: res.value || '' } });
-      toast(t('privacy.deleteSent'), { kind: 'success', duration: 8000 });
-    } catch (e) {
-      fail(e);
-    }
-  }
-  async function withdraw() {
-    const ok = await ask({ title: t('privacy.withdrawTitle'), message: t('privacy.withdrawMsg'), confirmLabel: t('privacy.withdraw'), danger: true });
-    if (!ok) return;
-    try {
-      await withdrawConsent(me);
-      // Health data doesn't stay on this device without consent.
-      await clearSynced();
-      await setMeta('cursor', 0);
-    } catch (e) {
-      fail(e);
-    }
+
+  async function remove(password) {
+    await deleteAccount(password);
+    toast(t('privacy.deleted'), { kind: 'success', duration: 8000 });
+    navigate('/welcome', { replace: true });
   }
 
   return (
     <Section title={t('privacy.title')} icon="shield" id="privacy">
-      <LinkItem icon="info" label={t('consent.noticeTitle')} sub={t('privacy.noticeSub')} onClick={() => setModal('notice')} />
-      <Item className="flex items-center gap-3">
-        <Icon name={status?.current ? 'check-circle' : 'alert'} size={20} className={status?.current ? 'text-emerald-500' : 'text-amber-500'} />
-        <div className="min-w-0 flex-1">
-          <div className="text-[15px]">{t('privacy.consent')}</div>
-          <div className="text-xs text-neutral-500">
-            {status?.current ? t('privacy.consentGiven', { date: fmt.f(status.given_at, 'dd.MM.yyyy') }) : t('privacy.consentNone')}
-          </div>
-        </div>
-        {status?.current && (
-          <Button size="sm" variant="danger-soft" onClick={withdraw}>
-            {t('privacy.withdraw')}
-          </Button>
-        )}
-      </Item>
-      <LinkItem icon="eye" label={t('privacy.accessLog')} sub={t('privacy.accessLogSub')} onClick={() => setModal('log')} />
+      <LinkItem
+        icon="info"
+        label={t('consent.noticeTitle')}
+        sub={status?.given_at ? t('privacy.readOn', { date: fmt.f(status.given_at, 'dd.MM.yyyy') }) : t('privacy.noticeSub')}
+        onClick={() => setModal('notice')}
+      />
+      {isProvider && <LinkItem icon="clipboard" label={t('consent.termsTitle')} sub={t('privacy.termsSub')} onClick={() => setModal('terms')} />}
+      {!isProvider && <LinkItem icon="eye" label={t('privacy.accessLog')} sub={t('privacy.accessLogSub')} onClick={() => setModal('log')} />}
       <LinkItem
         icon="download"
         label={t('privacy.export')}
-        sub={t('privacy.exportSub')}
+        sub={isProvider ? t('privacy.exportSubPro') : t('privacy.exportSub')}
         onClick={exportData}
         right={busy === 'export' ? <Spinner size={16} className="text-accent" /> : null}
       />
-      <LinkItem icon="trash" label={t('privacy.delete')} sub={t('privacy.deleteSub')} onClick={requestDeletion} />
-      <Modal open={modal === 'notice'} onClose={() => setModal(null)} title={t('consent.noticeTitle')} size="lg">
+      <button
+        type="button"
+        onClick={() => setModal('delete')}
+        className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-rose-600 transition hover:bg-rose-50 dark:hover:bg-rose-500/10"
+        data-testid="delete-account"
+      >
+        <Icon name="trash" size={20} />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-medium">{t('privacy.deleteAccount')}</span>
+          <span className="block text-xs text-rose-500/80">{isProvider ? t('privacy.deleteAccountSubPro') : t('privacy.deleteAccountSub')}</span>
+        </span>
+      </button>
+      <Modal open={modal === 'notice' || modal === 'terms'} onClose={() => setModal(null)} title={modal === 'terms' ? t('consent.termsTitle') : t('consent.noticeTitle')} size="lg">
         {texts ? (
-          <div className="flex flex-col gap-5">
-            <DocText text={texts.notice[lang]} />
-            <DocText text={texts.consent[lang]} className="border-t border-neutral-100 pt-5 dark:border-neutral-800" />
-          </div>
+          <DocText text={texts[modal === 'terms' ? 'terms' : 'notice'][lang]} />
         ) : (
           <div className="flex justify-center p-8">
             <Spinner className="text-accent" />
@@ -497,7 +506,57 @@ function PrivacySettings() {
         )}
       </Modal>
       <AccessLog open={modal === 'log'} onClose={() => setModal(null)} />
+      <DeleteAccount open={modal === 'delete'} onClose={() => setModal(null)} onDelete={remove} isProvider={isProvider} />
     </Section>
+  );
+}
+
+/** Deleting the account: what goes, then the password to confirm. */
+function DeleteAccount({ open, onClose, onDelete, isProvider }) {
+  const { t } = useTranslation();
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (open) {
+      setPassword('');
+      setError('');
+    }
+  }, [open]);
+  async function confirm() {
+    setBusy(true);
+    setError('');
+    try {
+      await onDelete(password);
+    } catch (e) {
+      setError(errorText(t, e, t('auth.needsConnection')));
+      setBusy(false);
+    }
+  }
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      size="sm"
+      title={t('privacy.deleteTitle')}
+      footer={
+        <>
+          <Button variant="secondary" className="flex-1" onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+          <Button variant="danger" className="flex-1" busy={busy} disabled={!password} onClick={confirm} data-testid="delete-confirm">
+            {t('privacy.deleteForever')}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3.5 text-sm">
+        <p className="text-neutral-600 dark:text-neutral-300">{isProvider ? t('privacy.deleteWhatPro') : t('privacy.deleteWhatClient')}</p>
+        <p className="font-medium text-rose-600">{t('privacy.deleteFinal')}</p>
+        <PasswordInput label={t('settings.currentPassword')} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+        {error && <p className="rounded-xl bg-rose-50 px-3 py-2.5 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">{error}</p>}
+      </div>
+    </Modal>
   );
 }
 

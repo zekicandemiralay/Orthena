@@ -265,7 +265,7 @@ function ClientsTab({ q, setQ, onLog }) {
                     {p.status === 'pending' && <Badge tone="warn">{p.activated_at ? t('admin.resetWaiting') : t('admin.pending')}</Badge>}
                     {p.status === 'disabled' && <Badge tone="danger">{t('admin.disabled')}</Badge>}
                     {p.activated_at && !p.consent.current && (
-                      <Badge tone={p.consent.withdrawn_at ? 'danger' : 'warn'}>{p.consent.withdrawn_at ? t('admin.consentWithdrawn') : t('admin.consentMissing')}</Badge>
+                      <Badge tone="warn">{t('admin.consentMissing')}</Badge>
                     )}
                   </div>
                   <div className="truncate text-sm text-neutral-500">
@@ -414,7 +414,7 @@ function AuditTab({ client, clearClient }) {
 // ---- KVKK ----------------------------------------------------------------------------------
 
 const CONTROLLER = ['name', 'address', 'phone', 'email', 'kep'];
-const TEXTS = ['notice_tr', 'notice_en', 'consent_tr', 'consent_en'];
+const TEXTS = ['notice_tr', 'notice_en', 'terms_tr', 'terms_en'];
 
 function KvkkTab() {
   const { t, i18n } = useTranslation();
@@ -423,7 +423,7 @@ function KvkkTab() {
   const [v, setV] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [preview, setPreview] = useState(null); // 'notice' | 'consent'
+  const [preview, setPreview] = useState(null); // 'notice' | 'terms'
 
   const fill = (d) => {
     setData(d);
@@ -479,8 +479,8 @@ function KvkkTab() {
           <Button size="sm" variant="secondary" icon="eye" onClick={() => setPreview('notice')}>
             {t('kvkk.showNotice')}
           </Button>
-          <Button size="sm" variant="secondary" icon="eye" onClick={() => setPreview('consent')}>
-            {t('kvkk.showConsent')}
+          <Button size="sm" variant="secondary" icon="eye" onClick={() => setPreview('terms')}>
+            {t('kvkk.showTerms')}
           </Button>
         </div>
         {TEXTS.map((k) => (
@@ -496,7 +496,7 @@ function KvkkTab() {
           {t('common.save')}
         </Button>
       </div>
-      <Modal open={!!preview} onClose={() => setPreview(null)} title={preview === 'consent' ? t('consent.consentTitle') : t('consent.noticeTitle')} size="lg">
+      <Modal open={!!preview} onClose={() => setPreview(null)} title={preview === 'terms' ? t('consent.termsTitle') : t('consent.noticeTitle')} size="lg">
         {preview && <DocText text={data.texts[preview][lang]} />}
       </Modal>
     </div>

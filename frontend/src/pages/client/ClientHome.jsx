@@ -18,6 +18,7 @@ import useSettings from '../../store/settingsStore';
 import useUi, { ask, toast } from '../../store/uiStore';
 import { useWeatherLookup } from '../../lib/weather/store';
 import { errorText } from '../../lib/errors';
+import ConnectProvider from '../../components/ConnectProvider';
 
 export function greetingKey(d = new Date()) {
   const h = d.getHours();
@@ -186,6 +187,11 @@ export default function ClientHome() {
     <main className="mx-auto w-full max-w-5xl px-3 pb-8 pt-4 sm:px-5 sm:pt-6">
       <HomeHero />
       <LinkRequests />
+      {!providers.length && (
+        <div className="mb-4">
+          <ConnectProvider />
+        </div>
+      )}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="flex flex-col gap-4">
           <WeatherCard />

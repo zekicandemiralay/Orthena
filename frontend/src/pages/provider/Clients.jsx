@@ -11,6 +11,7 @@ import { api } from '../../lib/api';
 import { syncNow } from '../../lib/sync';
 import { ask, toast } from '../../store/uiStore';
 import { errorText } from '../../lib/errors';
+import JoinLinkCard from '../../components/JoinLinkCard';
 
 export default function Clients() {
   const { t } = useTranslation();
@@ -73,6 +74,9 @@ export default function Clients() {
         }
       />
       <Page>
+        <div className="mb-4">
+          <JoinLinkCard />
+        </div>
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1">
             <Icon name="search" size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />

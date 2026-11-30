@@ -1,14 +1,32 @@
 import { create } from 'zustand';
 import { desktop, isNative, openExternal, plugin } from './native';
 import { apiUrl } from './apiUrl';
+import { APP_ROLE } from './appRole';
 
-// App updates for the installed apps (Android, desktop) — the same mechanism as
-// the other Quarc apps: the latest GitHub release is the newest version, and
-// installing it downloads that release's file. The web version is always the
-// server's current one, so it only ever links to the downloads.
+// App updates.
+//
+//   store builds   (Google Play, App Store: VITE_CHANNEL=play | appstore) are
+//                  updated by the store; the app never updates itself (Play
+//                  forbids it) and only links to its store page
+//   GitHub builds  (the Android APKs for testing, the desktop app): the latest
+//                  GitHub release is the newest version; installing it
+//                  downloads that release's file
+//   web            always the server's current version
 //
 // Separately, this app's own server can require a minimum version
 // (MIN_APP_VERSION in .env) when an older app would no longer work with it.
+
+export const CHANNEL = import.meta.env?.VITE_CHANNEL || 'github';
+export const STORE_BUILD = CHANNEL === 'play' || CHANNEL === 'appstore';
+const APP_ID = APP_ROLE === 'pro' ? 'com.orthena.pro' : 'com.orthena.app';
+const APPSTORE_ID = APP_ROLE === 'pro' ? import.meta.env?.VITE_APPSTORE_ID_PRO : import.meta.env?.VITE_APPSTORE_ID_CLIENT;
+
+/** This app's own store page. */
+export function storeUrl() {
+  if (CHANNEL === 'play') return `https://play.google.com/store/apps/details?id=${APP_ID}`;
+  if (CHANNEL === 'appstore') return APPSTORE_ID ? `https://apps.apple.com/app/id${APPSTORE_ID}` : 'https://apps.apple.com/search?term=Orthena';
+  return null;
+}
 
 const REPO = 'zekicandemiralay/Orthena';
 export const RELEASES_URL = `https://github.com/${REPO}/releases/latest`;
@@ -25,14 +43,14 @@ export function compareVersions(a, b) {
 }
 
 export function platform() {
-  if (isNative()) return 'android';
+  if (isNative()) return window.Capacitor?.getPlatform?.() === 'ios' ? 'ios' : 'android';
   if (desktop()) return 'desktop';
   return 'web';
 }
 
 export async function installedVersion(p = platform()) {
   try {
-    if (p === 'android') return (await plugin('App').getInfo()).version;
+    if (p === 'android' || p === 'ios') return (await plugin('App').getInfo()).version;
     if (p === 'desktop') return await desktop().app.getVersion();
   } catch {
     /* unknown */
@@ -55,7 +73,11 @@ async function latestRelease() {
 /** What to download for this device: the APK, the Windows installer, or (Mac/Linux, web) the release page. */
 export function downloadUrl(release, p = platform()) {
   if (!release) return null;
-  if (p === 'android') return release.assets?.find((a) => a.name.endsWith('.apk'))?.browser_download_url || release.html_url;
+  if (p === 'android') {
+    // One APK per app: Orthena-Android.apk (clients), Orthena-Pro-Android.apk (businesses).
+    const name = APP_ROLE === 'pro' ? 'Orthena-Pro-Android.apk' : 'Orthena-Android.apk';
+    return release.assets?.find((a) => a.name === name)?.browser_download_url || release.html_url;
+  }
   if (p === 'desktop' && /Windows/i.test(navigator.userAgent)) {
     return release.assets?.find((a) => a.name.endsWith('x64-setup.exe'))?.browser_download_url || release.html_url;
   }
@@ -68,6 +90,10 @@ export function downloadUrl(release, p = platform()) {
  * updates the app in place. Web: the release page.
  */
 export async function installUpdate(url, version, p = platform()) {
+  if (STORE_BUILD) {
+    openExternal(storeUrl());
+    return 'opened';
+  }
   const updater = plugin('Updater');
   if (p === 'android' && updater && url?.endsWith('.apk')) {
     await updater.downloadUpdate({ url, version });
@@ -89,9 +115,13 @@ export const useUpdates = create(() => ({
   dismissed: false, // the banner was closed for this run of the app
 }));
 
-/** Look for a newer release. Quietly does nothing when offline. */
+/** Look for a newer release. Quietly does nothing when offline, and in store builds (the store updates them). */
 export async function checkForUpdate() {
   const p = platform();
+  if (STORE_BUILD) {
+    useUpdates.setState({ current: await installedVersion(p), checkedAt: Date.now() });
+    return;
+  }
   useUpdates.setState({ checking: true, error: null });
   try {
     const [current, release] = await Promise.all([installedVersion(p), latestRelease()]);
@@ -112,7 +142,7 @@ export const hasUpdate = (s) => s.platform !== 'web' && !!s.current && !!s.lates
 
 /** Installed apps check a few seconds after start, then every 6 hours while running. */
 export function startUpdateChecks() {
-  if (platform() === 'web') return () => {};
+  if (platform() === 'web' || STORE_BUILD) return () => {};
   const first = setTimeout(checkForUpdate, 6000);
   const timer = setInterval(checkForUpdate, 6 * 3600 * 1000);
   return () => {

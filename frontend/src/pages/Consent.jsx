@@ -8,23 +8,17 @@ import usePrivacy, { giveConsent, loadPrivacy } from '../store/privacyStore';
 import { ask, toast } from '../store/uiStore';
 import { syncNow } from '../lib/sync';
 import { errorText } from '../lib/errors';
-import { useFmt } from '../lib/format';
 import DocText from '../components/DocText';
 
-// KVKK: before a client's records are shown, the information notice
-// (aydınlatma metni) and the explicit consent (açık rıza) for processing
-// health data in this app. Asked again whenever the texts change.
+// Before anything is shown: the privacy notice (and, for businesses, the
+// provider terms). Shown again whenever the texts change. People who signed
+// up in the app accepted them on the sign-up form; this is for accounts that
+// were created with a code, and for new versions of the texts.
 
 function Check({ checked, onChange, children, id }) {
   return (
     <label htmlFor={id} className="flex cursor-pointer items-start gap-3 rounded-xl p-2 hover:bg-neutral-50 dark:hover:bg-neutral-800/50">
-      <input
-        id={id}
-        type="checkbox"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        className="mt-0.5 h-5 w-5 flex-shrink-0 rounded border-neutral-300 accent-teal-600"
-      />
+      <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 h-5 w-5 flex-shrink-0 rounded border-neutral-300 accent-teal-600" />
       <span className="text-[15px] leading-snug">{children}</span>
     </label>
   );
@@ -43,16 +37,16 @@ function TextBox({ title, text }) {
 
 export default function Consent() {
   const { t, i18n } = useTranslation();
-  const fmt = useFmt();
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
   const { texts, status, needs } = usePrivacy();
   const [read, setRead] = useState(false);
-  const [agree, setAgree] = useState(false);
+  const [terms, setTerms] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const lang = i18n.language?.startsWith('en') ? 'en' : 'tr';
+  const provider = user?.kind === 'provider';
 
   const reload = () => {
     setFailed(false);
@@ -62,9 +56,8 @@ export default function Consent() {
     if (!texts) reload();
   }, [texts, user]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (user?.kind !== 'client' || (status && !needs)) navigate('/', { replace: true });
+    if (!user || (status && !needs)) navigate('/', { replace: true });
   }, [user, status, needs, navigate]);
-  // Offline with nothing loaded: say so instead of spinning forever.
   useEffect(() => {
     if (texts) return undefined;
     const timer = setTimeout(() => setFailed(true), 8000);
@@ -81,7 +74,7 @@ export default function Consent() {
       if (e.code === 'version_changed') {
         toast(t('consent.changed'), { kind: 'info', duration: 8000 });
         setRead(false);
-        setAgree(false);
+        setTerms(false);
         await loadPrivacy(user).catch(() => {});
       } else {
         toast(errorText(t, e, t('auth.needsConnection')), { kind: 'error' });
@@ -100,10 +93,10 @@ export default function Consent() {
     <div className="min-h-full bg-gradient-to-b from-teal-50 to-white pb-16 dark:from-neutral-950 dark:to-neutral-950">
       <div className="mx-auto flex max-w-2xl flex-col gap-4 px-4 pt-8" style={{ paddingTop: 'calc(2rem + env(safe-area-inset-top))' }}>
         <div className="flex items-center gap-3">
-          <img src="/logo.png" alt="" className="h-12 w-12 rounded-2xl shadow-soft" />
+          <img src={provider ? '/logo-pro.png' : '/logo.png'} alt="" className="h-12 w-12 rounded-2xl shadow-soft" />
           <div className="min-w-0">
             <h1 className="text-2xl font-semibold tracking-tight">{t('consent.title')}</h1>
-            <p className="text-sm text-neutral-500">{t('consent.intro')}</p>
+            <p className="text-sm text-neutral-500">{provider ? t('consent.introPro') : t('consent.intro')}</p>
           </div>
         </div>
 
@@ -123,28 +116,24 @@ export default function Consent() {
           </div>
         ) : (
           <>
-            {status?.withdrawn_at && (
-              <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
-                {t('consent.withdrawnOn', { date: fmt.f(status.withdrawn_at, 'dd.MM.yyyy') })}
-              </p>
-            )}
-            {status?.given_version && status.given_version !== texts.version && !status.withdrawn_at && (
+            {status?.given_version && status.given_version !== texts.version && (
               <p className="rounded-xl bg-sky-50 px-3 py-2.5 text-sm text-sky-800 dark:bg-sky-500/10 dark:text-sky-200">{t('consent.updated')}</p>
             )}
             <TextBox title={t('consent.noticeTitle')} text={texts.notice[lang]} />
-            <TextBox title={t('consent.consentTitle')} text={texts.consent[lang]} />
+            {provider && <TextBox title={t('consent.termsTitle')} text={texts.terms[lang]} />}
             <Card className="flex flex-col gap-1 p-2">
               <Check id="consent-read" checked={read} onChange={setRead}>
                 {t('consent.readNotice')}
               </Check>
-              <Check id="consent-agree" checked={agree} onChange={setAgree}>
-                {t('consent.agree')}
-              </Check>
+              {provider && (
+                <Check id="consent-terms" checked={terms} onChange={setTerms}>
+                  {t('consent.acceptTerms')}
+                </Check>
+              )}
             </Card>
-            <Button size="lg" busy={busy} disabled={!read || !agree} onClick={accept} data-testid="consent-accept">
+            <Button size="lg" busy={busy} disabled={!read || (provider && !terms)} onClick={accept} data-testid="consent-accept">
               {t('consent.accept')}
             </Button>
-            <p className="text-center text-xs leading-relaxed text-neutral-500">{t('consent.without')}</p>
           </>
         )}
         <button type="button" onClick={signOut} className="mx-auto mt-2 text-sm font-medium text-neutral-500 underline-offset-2 hover:underline">

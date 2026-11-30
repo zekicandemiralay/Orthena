@@ -6,7 +6,16 @@ import { isNetworkError } from '../lib/api';
 import { AuthFrame } from './Welcome';
 import Icon from '../components/Icons';
 import { Button, Input, PasswordInput, Spinner, inputClass } from '../components/ui';
-import { QrScanner, formatCode } from '../components/Qr';
+import { QrScanner, formatCode, parseActivationQr } from '../components/Qr';
+import { parseJoinLink } from './Join';
+
+/** A sign-in code QR, or a business's join QR. */
+function parseAnyQr(text) {
+  const a = parseActivationQr(text);
+  if (a) return a;
+  const join = /\/j\//.test(text) ? parseJoinLink(text) : null;
+  return join ? { join } : null;
+}
 import { errorText } from '../lib/errors';
 
 // First sign-in: find the waiting account (QR, or username + code by hand),
@@ -81,6 +90,11 @@ export default function Activate() {
 
   const onScan = useCallback(
     (r) => {
+      // A business's join QR scanned here: that's the join page.
+      if (r.join) {
+        navigate(`/j/${r.join}`);
+        return;
+      }
       setUsername(r.username);
       setCode(r.code);
       setStep('checking');
@@ -133,7 +147,7 @@ export default function Activate() {
       <AuthFrame>
         <h2 className="mb-1 text-lg font-semibold">{t('activation.scanTitle')}</h2>
         <p className="mb-4 text-sm text-neutral-500">{t('activation.scanIntro')}</p>
-        <QrScanner onResult={onScan} />
+        <QrScanner onResult={onScan} parse={parseAnyQr} />
         <button type="button" onClick={() => setStep('username')} className="mt-5 w-full text-center text-sm font-medium text-accent hover:underline">
           {t('activation.typeInstead')}
         </button>

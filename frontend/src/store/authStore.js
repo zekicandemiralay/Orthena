@@ -31,9 +31,52 @@ const useAuthStore = create((set, get) => ({
   user: cachedUser(),
   loading: true,
 
+  /** kind: 'provider' | 'client' | undefined (the web version accepts either). username may be an email. */
   async login(kind, username, password) {
     const user = await api('/api/auth/login', { method: 'POST', body: { kind, username, password, platform: platform() } });
     return signedIn(set, user);
+  },
+
+  /** Open sign-up (the puzzle is already solved). Resolves the account, with email_sent. */
+  async signup(body) {
+    const user = await api('/api/auth/signup', { method: 'POST', body: { ...body, platform: platform() } });
+    await signedIn(set, user);
+    return user;
+  },
+
+  async verifyEmail(code) {
+    const user = await api('/api/auth/email/verify', { method: 'POST', body: { code } });
+    get().patchUser(user);
+    return user;
+  },
+
+  resendEmail() {
+    return api('/api/auth/email/resend', { method: 'POST' });
+  },
+
+  async changeEmail(email, password) {
+    const user = await api('/api/auth/email', { method: 'POST', body: { email, password } });
+    get().patchUser(user);
+    return user;
+  },
+
+  requestReset(email) {
+    return api('/api/auth/reset/request', { method: 'POST', body: { email } });
+  },
+
+  async completeReset(email, code, password) {
+    const user = await api('/api/auth/reset/complete', { method: 'POST', body: { email, code, password, platform: platform() } });
+    return signedIn(set, user);
+  },
+
+  /** Deletes the account on the server, then everything on this device. */
+  async deleteAccount(password) {
+    await api('/api/auth/delete-account', { method: 'POST', body: { password } });
+    const { stopNotifications } = await import('../lib/notifications');
+    await stopNotifications().catch(() => {});
+    localStorage.removeItem(KEY);
+    await clearLocalData();
+    set({ user: null, loading: false });
   },
 
   /** Username + 6-digit code -> { username, kind, created_by } for the "create password" step. */
@@ -43,7 +86,7 @@ const useAuthStore = create((set, get) => ({
 
   async completeActivation(username, code, password) {
     const user = await api('/api/auth/activation/complete', { method: 'POST', body: { username, code, password, platform: platform() } });
-    return signedIn(set, { id: user.id, username: user.username, kind: user.kind, is_admin: user.is_admin });
+    return signedIn(set, user);
   },
 
   /**

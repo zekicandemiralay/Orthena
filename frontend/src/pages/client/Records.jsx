@@ -42,7 +42,7 @@ export default function Records() {
         </div>
         {!providers.length && (
           <Card>
-            <EmptyState icon="stethoscope" title={t('records.noProviders')} text={t('home.noProvidersText')} />
+            <EmptyState icon="briefcase" title={t('records.noProviders')} text={t('home.noProvidersText')} />
           </Card>
         )}
         <div className="flex flex-col gap-8">

@@ -4,6 +4,7 @@ import { api } from './api';
 import { desktop, isNative, plugin } from './native';
 import { apiUrl } from './apiUrl';
 import { serverIso } from './clock';
+import { appForKind } from './appRole';
 import { fmtDateTime, fmtTime } from './format';
 import { formatMoney } from './money';
 import useSettings from '../store/settingsStore';
@@ -63,7 +64,7 @@ export function notificationLink(n) {
   if (['link_accepted', 'client_activated', 'link_declined'].includes(n.kind) && p.client_id) return `/clients/${p.client_id}`;
   if (['payment_received', 'payplan_created', 'plan_created', 'note_shared'].includes(n.kind)) return '/records';
   if (n.kind === 'daily_summary') return '/calendar';
-  if (n.kind === 'consent_withdrawn' || n.kind === 'deletion_request') return `/settings/admin?tab=clients${p.username ? `&q=${encodeURIComponent(p.username)}` : ''}`;
+  if (n.kind === 'client_joined' && p.client_id) return `/clients/${p.client_id}`;
   return '/notifications';
 }
 
@@ -178,6 +179,11 @@ async function nativeSetup() {
     await LN.createChannel({ id: 'reminders', name: i18n.t('notif.channelReminders'), importance: 4 }).catch(() => {});
   }
   const QN = plugin('OrthenaNotify');
+  // Firebase delivers this device's notifications: no background check needed.
+  if (QN && localStorage.getItem(FCM_OK) === '1') {
+    await QN.clear().catch(() => {});
+    return;
+  }
   if (QN) {
     let token = await getMeta('device_token');
     if (!token) {
@@ -192,6 +198,52 @@ async function nativeSetup() {
   }
 }
 let openListener = null;
+
+// ---- native push (iPhone: Apple; Android: Firebase when the app was built with it) --------------
+
+const FCM_OK = 'orthena_fcm_ok';
+let pushListeners = false;
+
+/**
+ * Registers the phone with Apple's or Google's push service and tells the
+ * server its token, so notifications arrive even when the app is closed.
+ * Android apps built without Firebase keep the background check instead.
+ */
+export async function registerNativePush() {
+  const PN = plugin('PushNotifications');
+  const me = useAuthStore.getState().user;
+  if (!PN || !me || !useSettings.getState().notifications) return;
+  const platform = window.Capacitor?.getPlatform?.();
+  if (platform === 'android' && !import.meta.env.VITE_FCM) return;
+  let perm = await PN.checkPermissions();
+  if (perm.receive === 'prompt' || perm.receive === 'prompt-with-rationale') perm = await PN.requestPermissions();
+  if (perm.receive !== 'granted') return;
+  if (!pushListeners) {
+    pushListeners = true;
+    PN.addListener('registration', async ({ value }) => {
+      const user = useAuthStore.getState().user;
+      if (!user) return;
+      try {
+        const r = await api('/api/notify/push-token', { method: 'POST', body: { token: value, platform, app: appForKind(user.kind) } });
+        if (platform === 'android') {
+          if (r.delivered) {
+            localStorage.setItem(FCM_OK, '1');
+            await plugin('OrthenaNotify')?.clear().catch(() => {});
+          } else localStorage.removeItem(FCM_OK);
+        }
+      } catch {
+        /* next start tries again */
+      }
+    });
+    PN.addListener('registrationError', () => {});
+    // A push notification was tapped.
+    PN.addListener('pushNotificationActionPerformed', (e) => {
+      const url = e?.notification?.data?.url;
+      if (url) navigateTo(url);
+    });
+  }
+  await PN.register();
+}
 
 /** Ask for permission (needs a tap) and switch every channel on. Resolves the resulting state. */
 export async function enableNotifications() {

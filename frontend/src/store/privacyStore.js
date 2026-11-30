@@ -19,7 +19,7 @@ const usePrivacy = create(() => ({
   needs: false, // send to /consent
   known: false, // answered (by the server, or from last time) — until then clients see a splash
   texts: null, // { version, controller, notice: {tr,en}, consent: {tr,en} }
-  status: null, // { current, version, given_at, withdrawn_at }
+  status: null, // { current, version, given_at, given_version }
 }));
 
 function remember(accountId, status) {
@@ -30,9 +30,9 @@ function remember(accountId, status) {
   }
 }
 
-/** On sign-in (clients): ask the server; offline, trust what was known last time. */
+/** On sign-in: ask the server; offline, trust what was known last time. */
 export async function loadPrivacy(user) {
-  if (user?.kind !== 'client') {
+  if (!user) {
     usePrivacy.setState({ needs: false, known: true, status: null });
     return;
   }
@@ -65,12 +65,6 @@ export async function giveConsent(user, version) {
   return status;
 }
 
-export async function withdrawConsent(user) {
-  const { status } = await api('/api/privacy/withdraw', { method: 'POST' });
-  usePrivacy.setState({ status, needs: true });
-  remember(user.id, status);
-  return status;
-}
 
 export function resetPrivacy() {
   usePrivacy.setState({ needs: false, known: false, texts: null, status: null });
