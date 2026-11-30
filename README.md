@@ -132,10 +132,16 @@ after `AUDIT_KEEP_DAYS`.
 
 ---
 
-## Part 2 — Getting people started (test phase)
+## Part 2 — Getting people started
 
-Everyone needs to reach the server: on QuarcNet that means Tailscale connected. Downloads are on
-the [latest release](https://github.com/zekicandemiralay/Orthena/releases/latest):
+**Testing on QuarcNet** (Tailscale on): open the address in a browser, or install the Android
+**test apps**: GitHub → Actions → **Test build** → *Run workflow*, then on the phone open
+[releases/tag/test-build](https://github.com/zekicandemiralay/Orthena/releases/tag/test-build)
+and install `Orthena-Test-Android.apk` / `Orthena-Pro-Test-Android.apk`. "Orthena Test" and
+"Orthena Pro Test" are separate apps that talk to QuarcNet; they install next to the real ones.
+
+**The real apps** talk to the production server (the repository variable `SERVER_URL`).
+Downloads are on the [latest release](https://github.com/zekicandemiralay/Orthena/releases/latest):
 
 | | Orthena (clients) | Orthena Pro (businesses) |
 |---|---|---|
@@ -236,7 +242,7 @@ together, and builds both Android apps.
 
 ```bash
 cd mobile && npm ci
-node scripts/build-web.cjs client github     # client|pro × github|play; SERVER_URL=… for another server
+node scripts/build-web.cjs client github     # client|pro × github|play|staging; SERVER_URL=… for another server
 npx cap sync android
 cd android && ./gradlew assembleClientGithubDebug    # JAVA_HOME = Android Studio's jbr
 ```

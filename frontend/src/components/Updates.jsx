@@ -6,6 +6,8 @@ import { toast } from '../store/uiStore';
 import {
   RELEASES_URL,
   STORE_BUILD,
+  TEST_BUILD,
+  TEST_BUILDS_URL,
   storeUrl,
   checkForUpdate,
   compareVersions,
@@ -59,6 +61,24 @@ export function UpdateSection({ Section, Item }) {
           <p className="text-sm text-neutral-600 dark:text-neutral-300">{t('updates.webAlwaysCurrent')}</p>
           <Button size="sm" variant="secondary" icon="link" className="mt-3" onClick={() => openExternal(RELEASES_URL)}>
             {t('updates.getApps')}
+          </Button>
+        </Item>
+      </Section>
+    );
+  }
+
+  if (TEST_BUILD) {
+    // "Orthena Test" talks to the private test server; a new test build replaces it.
+    return (
+      <Section title={t('updates.title')} icon="refresh">
+        <Item className="flex items-center justify-between text-sm">
+          <span className="text-neutral-500">{t('updates.installed')}</span>
+          <span className="font-medium tabular-nums">{s.current ? `v${s.current}` : '—'}</span>
+        </Item>
+        <Item>
+          <p className="text-sm text-neutral-600 dark:text-neutral-300">{t('updates.testBuild')}</p>
+          <Button size="sm" variant="secondary" icon="link" className="mt-3" onClick={() => openExternal(TEST_BUILDS_URL)}>
+            {t('updates.testBuilds')}
           </Button>
         </Item>
       </Section>

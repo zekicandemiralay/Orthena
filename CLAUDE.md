@@ -96,7 +96,8 @@ CI `tests.yml`: unit + e2e, both Docker images together, both Android apps built
 
 - `mobile/`: Capacitor 8.6.3 (target SDK 36). `scripts/build-web.cjs <client|pro> <github|play|appstore>` builds the
   web app into `www/` for `SERVER_URL`. Android flavors app (client `com.orthena.app` / pro `com.orthena.pro`) ×
-  channel (github: self-updater + REQUEST_INSTALL_PACKAGES; play: none). No exact alarms (Play policy).
+  channel (github: self-updater + REQUEST_INSTALL_PACKAGES; play: none; staging: "Orthena (Pro) Test", id suffix `.test`,
+  no updater, for QuarcNet — built by `test-build.yml` into the `test-build` pre-release). No exact alarms (Play policy).
 - iOS: one project; Pro = `PRODUCT_BUNDLE_IDENTIFIER=com.orthena.pro ORTHENA_DISPLAY_NAME="Orthena Pro"` + icon/splash
   from `branding/ios-pro` at build time (release.yml). Entitlement aps-environment production; iPhone only.
 - Signing key: `mobile/orthena.keystore` (alias `orthena`), password `mobile/keystore-password.txt`, both

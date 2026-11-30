@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Test builds for the private test server: a different name, so they can't be mistaken for the real app. -->
+<resources>
+    <string name="app_name">Orthena Test</string>
+    <string name="title_activity_main">Orthena Test</string>
+</resources>

@@ -19,8 +19,11 @@ android {
     }
     // Two apps from one project, each in two channels:
     //   client  Orthena      com.orthena.app      pro  Orthena Pro  com.orthena.pro
-    //   github  the APKs on the GitHub release (can update themselves)
-    //   play    Google Play (the store updates them; no install permission)
+    //   github   the APKs on the GitHub release (can update themselves)
+    //   play     Google Play (the store updates them; no install permission)
+    //   staging  test builds for the private test server: "Orthena Test" /
+    //            "Orthena Pro Test", their own ids (….test), so they sit next
+    //            to the real apps on a phone; no updater
     flavorDimensions = ["app", "channel"]
     productFlavors {
         client {
@@ -36,6 +39,11 @@ android {
         }
         play {
             dimension "channel"
+        }
+        staging {
+            dimension "channel"
+            applicationIdSuffix ".test"
+            versionNameSuffix "-test"
         }
     }
     // The upload / signing key comes from the environment (release workflow,

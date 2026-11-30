@@ -18,6 +18,8 @@ import { APP_ROLE } from './appRole';
 
 export const CHANNEL = import.meta.env?.VITE_CHANNEL || 'github';
 export const STORE_BUILD = CHANNEL === 'play' || CHANNEL === 'appstore';
+// "Orthena Test": a test build for the private test server; a newer test build replaces it.
+export const TEST_BUILD = CHANNEL === 'staging';
 const APP_ID = APP_ROLE === 'pro' ? 'com.orthena.pro' : 'com.orthena.app';
 const APPSTORE_ID = APP_ROLE === 'pro' ? import.meta.env?.VITE_APPSTORE_ID_PRO : import.meta.env?.VITE_APPSTORE_ID_CLIENT;
 
@@ -30,6 +32,7 @@ export function storeUrl() {
 
 const REPO = 'zekicandemiralay/Orthena';
 export const RELEASES_URL = `https://github.com/${REPO}/releases/latest`;
+export const TEST_BUILDS_URL = `https://github.com/${REPO}/releases/tag/test-build`;
 
 /** -1 / 0 / 1, comparing "1.2.3" style versions (a leading "v" is ignored). */
 export function compareVersions(a, b) {
@@ -118,7 +121,7 @@ export const useUpdates = create(() => ({
 /** Look for a newer release. Quietly does nothing when offline, and in store builds (the store updates them). */
 export async function checkForUpdate() {
   const p = platform();
-  if (STORE_BUILD) {
+  if (STORE_BUILD || TEST_BUILD) {
     useUpdates.setState({ current: await installedVersion(p), checkedAt: Date.now() });
     return;
   }
@@ -142,7 +145,7 @@ export const hasUpdate = (s) => s.platform !== 'web' && !!s.current && !!s.lates
 
 /** Installed apps check a few seconds after start, then every 6 hours while running. */
 export function startUpdateChecks() {
-  if (platform() === 'web' || STORE_BUILD) return () => {};
+  if (platform() === 'web' || STORE_BUILD || TEST_BUILD) return () => {};
   const first = setTimeout(checkForUpdate, 6000);
   const timer = setInterval(checkForUpdate, 6 * 3600 * 1000);
   return () => {

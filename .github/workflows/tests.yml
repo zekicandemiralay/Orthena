@@ -90,7 +90,7 @@ jobs:
           docker logs backend || true
           docker logs frontend || true
 
-  # The Android apps compile (both apps, both channels) — the release builds them signed.
+  # The Android apps compile (both apps, every channel) — the release builds them signed.
   android:
     runs-on: ubuntu-22.04
     steps:
@@ -102,7 +102,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Build Orthena (GitHub APK) and Orthena Pro (Play bundle)
+      - name: Build Orthena (GitHub APK), Orthena Pro (Play bundle), Orthena Pro Test
         run: |
           (cd frontend && npm ci)
           cd mobile && npm ci
@@ -110,6 +110,8 @@ jobs:
           (cd android && chmod +x gradlew && ./gradlew --no-daemon assembleClientGithubDebug)
           node scripts/build-web.cjs pro play && npx cap sync android
           (cd android && ./gradlew --no-daemon bundleProPlayRelease)
+          node scripts/build-web.cjs pro staging && npx cap sync android
+          (cd android && ./gradlew --no-daemon assembleProStagingDebug)
       - name: The Play build can't install updates; the GitHub build can
         working-directory: mobile/android/app/build/intermediates
         run: |
@@ -118,3 +120,7 @@ jobs:
           grep -q REQUEST_INSTALL_PACKAGES "$gh"
           ! grep -q REQUEST_INSTALL_PACKAGES "$play"
           ! grep -q SCHEDULE_EXACT_ALARM "$play"
+          # The test build is its own app, without the updater.
+          test=$(find . -path '*merged_manifest*proStagingDebug*' -name AndroidManifest.xml | head -1)
+          grep -q 'package="com.orthena.pro.test"' "$test"
+          ! grep -q REQUEST_INSTALL_PACKAGES "$test"

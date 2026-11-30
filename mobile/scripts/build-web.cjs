@@ -1,10 +1,11 @@
 // Builds the web app for one phone app and copies it into Capacitor's www/.
 //
-//   node scripts/build-web.cjs <client|pro> <github|play|appstore>
+//   node scripts/build-web.cjs <client|pro> <github|play|appstore|staging>
 //
 //   client | pro      Orthena (clients) or Orthena Pro (businesses)
 //   github            the APKs on the GitHub release (they can update themselves)
 //   play | appstore   store builds (the store updates them)
+//   staging           test builds for the private test server ("Orthena Test")
 //
 // The server address comes from SERVER_URL (default: the test server). The
 // phone apps bundle these files and talk to that server.
@@ -14,8 +15,8 @@ const fs = require('fs');
 const path = require('path');
 
 const [app = 'client', channel = 'github'] = process.argv.slice(2);
-if (!['client', 'pro'].includes(app) || !['github', 'play', 'appstore'].includes(channel)) {
-  console.error('usage: node scripts/build-web.cjs <client|pro> <github|play|appstore>');
+if (!['client', 'pro'].includes(app) || !['github', 'play', 'appstore', 'staging'].includes(channel)) {
+  console.error('usage: node scripts/build-web.cjs <client|pro> <github|play|appstore|staging>');
   process.exit(2);
 }
 const server = (process.env.SERVER_URL || 'https://quarcnet0.tail84500c.ts.net:4011').replace(/\/+$/, '');

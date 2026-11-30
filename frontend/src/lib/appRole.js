@@ -40,4 +40,6 @@ export const roleKind = APP_ROLE === 'pro' ? 'provider' : APP_ROLE === 'client' 
 /** 'client' | 'pro' for an account kind. */
 export const appForKind = (kind) => (kind === 'provider' ? 'pro' : 'client');
 
-export const appName = (app = APP_ROLE) => (app === 'pro' ? 'Orthena Pro' : 'Orthena');
+// Test builds for the private test server say so in their name.
+const TEST = import.meta.env?.VITE_CHANNEL === 'staging';
+export const appName = (app = APP_ROLE) => (app === 'pro' ? 'Orthena Pro' : 'Orthena') + (TEST ? ' Test' : '');

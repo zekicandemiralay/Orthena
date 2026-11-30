@@ -785,7 +785,9 @@
     "requiredBody": "Bu sürüm ({{current}}) artık sunucuyla çalışmıyor. Kullanmaya devam etmek için uygulamayı güncelleyin.",
     "checkAgainDone": "Zaten güncelledim — tekrar kontrol et",
     "byStore": "Bu uygulama mağaza üzerinden güncellenir.",
-    "openStore": "Mağazada aç"
+    "openStore": "Mağazada aç",
+    "testBuild": "Test sürümü: test sunucusuna bağlanır. Yeni bir test sürümü bunun yerine kurulur.",
+    "testBuilds": "Test sürümlerini aç"
   },
   "errors": {
     "network": "Sunucuya bağlanılamıyor. İnternete bağlanınca tekrar deneyin.",

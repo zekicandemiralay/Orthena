@@ -785,7 +785,9 @@
     "requiredBody": "This version ({{current}}) no longer works with the server. Update the app to keep using it.",
     "checkAgainDone": "I already updated — check again",
     "byStore": "This app is updated through the store.",
-    "openStore": "Open in the store"
+    "openStore": "Open in the store",
+    "testBuild": "A test build: it talks to the test server. A newer test build replaces it.",
+    "testBuilds": "Open the test builds"
   },
   "errors": {
     "network": "No connection to the server. Try again when you're online.",
