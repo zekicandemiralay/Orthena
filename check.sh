@@ -8,7 +8,17 @@ ok()   { printf "  ${GREEN}✓${NC} %s\n" "$1"; }
 warn() { printf "  ${YELLOW}⚠${NC} %s\n" "$1"; }
 fail() { printf "  ${RED}✗${NC} %s\n" "$1"; FAIL=$((FAIL+1)); }
 
-[ -f .env ] && { set -a; source .env 2>/dev/null; set +a; } || warn "No .env file found"
+# Read .env the way Docker Compose does (KEY=value, optional quotes). Never
+# `source` it: a value like  Orthena <no-reply@example.com>  is fine for
+# Compose but a syntax error for bash, which then skipped every later line.
+envval() { sed -n "s/^$1=//p" .env | tail -n 1 | tr -d '\r' | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/"; }
+if [ -f .env ]; then
+  for k in APP_SECRET HTTPS_PORT SMTP_HOST VAPID_PUBLIC_KEY APNS_KEY FCM_SERVICE_ACCOUNT BACKUP_KEY BACKUP_HOUR_UTC; do
+    printf -v "$k" '%s' "$(envval "$k")"
+  done
+else
+  warn "No .env file found"
+fi
 BASE="https://localhost:${HTTPS_PORT:-4011}"
 
 printf "\n${BOLD}Orthena — diagnostic${NC}  $(date '+%Y-%m-%d %H:%M:%S')\n\n"
