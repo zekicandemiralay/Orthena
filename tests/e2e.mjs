@@ -29,7 +29,7 @@ const CHROME =
   ].find((p) => fs.existsSync(p));
 
 fs.mkdirSync(OUT, { recursive: true });
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'qa-e2e-'));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'orthena-e2e-'));
 const procs = [];
 let failures = 0;
 let step = 0;
@@ -55,13 +55,17 @@ async function check(name, fn) {
   }
 }
 
-function start(cmd, args, opts, ready) {
+// Everything the backend printed: without SMTP it writes the emails it would send there.
+let backendOut = '';
+
+function start(cmd, args, opts, ready, sink) {
   return new Promise((resolve, reject) => {
     const p = spawn(cmd, args, { ...opts, shell: process.platform === 'win32' });
     procs.push(p);
     let out = '';
     const onData = (d) => {
       out += d;
+      sink?.(String(d));
       if (process.env.E2E_DEBUG) process.stdout.write(d);
       if (ready.test(out)) resolve(p);
     };
@@ -105,8 +109,17 @@ async function type(page, selector, text) {
 }
 async function click(page, selector, timeout = 8000) {
   const el = await page.waitForSelector(selector, { visible: true, timeout });
-  // Sheets slide in: while one is still moving (slower CI machines catch it mid-way) Puppeteer
-  // can't find a point to click. Give it a moment and retry; finally click it directly.
+  // Sheets slide in: a tap aimed at a button that is still moving lands somewhere else.
+  // Wait until it stands still (two equal positions in a row).
+  let prev = null;
+  for (let i = 0; i < 30; i++) {
+    const b = await el.boundingBox().catch(() => null);
+    if (b && prev && Math.abs(b.x - prev.x) < 0.5 && Math.abs(b.y - prev.y) < 0.5) break;
+    prev = b;
+    await pause(40);
+  }
+  // While one is still moving (slower CI machines catch it mid-way) Puppeteer can't find a
+  // point to click. Give it a moment and retry; finally click it directly.
   for (let attempt = 0; attempt < 6; attempt++) {
     try {
       await el.click();
@@ -134,6 +147,22 @@ async function noSideways(page, where) {
   if (sw > iw + 1) throw new Error(`${where}: the page is ${sw}px wide on a ${iw}px screen (scrolls sideways)`);
 }
 const shot = (page, name) => page.screenshot({ path: path.join(OUT, `${name}.png`) });
+
+/** The newest 6-digit code mailed to `to` after `after` mails to it (the subject carries it). */
+async function mailedCode(to, after = 0, timeout = 10000) {
+  const marker = `[mail] (no SMTP configured) to ${to}`;
+  const t0 = Date.now();
+  for (;;) {
+    const parts = backendOut.split(marker).slice(1);
+    if (parts.length > after) {
+      const m = parts[parts.length - 1].match(/\b(\d{6})\b/);
+      if (m) return m[1];
+    }
+    if (Date.now() - t0 > timeout) throw new Error(`no email to ${to} (have ${parts.length}, wanted more than ${after})`);
+    await pause(150);
+  }
+}
+const mailsTo = (to) => backendOut.split(`[mail] (no SMTP configured) to ${to}`).length - 1;
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function watch(page, who) {
@@ -154,13 +183,15 @@ async function main() {
   if (!CHROME) throw new Error('No Chrome/Edge found; set CHROME=/path/to/chrome');
   if (!fs.existsSync(path.join(ROOT, 'frontend', 'dist', 'index.html'))) throw new Error('Build the frontend first: cd frontend && npm run build');
 
+  const env = { ...process.env };
+  delete env.NODE_ENV; // "test" would keep the backend from printing the emails
   await start(
     'node',
     ['src/index.js'],
     {
       cwd: path.join(ROOT, 'backend'),
       env: {
-        ...process.env,
+        ...env,
         PORT: String(API_PORT),
         DB_PATH: path.join(tmp, 'e2e.db'),
         APP_SECRET: 'e2e-secret',
@@ -168,11 +199,16 @@ async function main() {
         ADMIN_PASSWORD: 'admin-pass-1',
         SECURE_COOKIE: 'false',
         PUBLIC_URL: WEB,
+        // A light sign-up puzzle: the test signs up several accounts.
+        POW_BITS: '8',
+        // No SMTP: the emails (with their codes) are printed, and read from there.
+        SMTP_HOST: '',
         // Only the "installed app" check below is affected: web pages are never blocked.
         MIN_APP_VERSION: '1.0.0',
       },
     },
-    /listening on/
+    /listening on/,
+    (d) => (backendOut += d)
   );
   await start(
     'npx',
@@ -209,6 +245,50 @@ async function main() {
   watch(pat, 'client');
   pages.client = pat;
 
+  /** A fresh browser profile (nothing signed in), as a phone or a desktop. */
+  async function freshPage(who, phone) {
+    const ctx = await browser.createBrowserContext();
+    await ctx.overridePermissions(WEB, ['geolocation', 'notifications']);
+    const page = await ctx.newPage();
+    if (phone) await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+    else await page.setViewport({ width: 1280, height: 860 });
+    await page.setGeolocation({ latitude: 40.987, longitude: 29.03 });
+    // English from the start: the language follows the browser until chosen.
+    await page.evaluateOnNewDocument(() => {
+      const s = JSON.parse(localStorage.getItem('orthena_settings') || '{}');
+      if (!s.language) localStorage.setItem('orthena_settings', JSON.stringify({ ...s, language: 'en' }));
+    });
+    watch(page, who);
+    pages[who] = page;
+    return { ctx, page };
+  }
+
+  /** Fills in and sends the sign-up form, then confirms the emailed code. */
+  async function signUp(page, { first, last, business, email, password }, shotName) {
+    await type(page, field('First name'), first);
+    await type(page, field('Last name'), last);
+    if (business) await type(page, field('Business name'), business);
+    await type(page, field('Email'), email);
+    await type(page, field('New password'), password);
+    await type(page, field('Repeat password'), password);
+    // Not ticking the box is caught.
+    await click(page, '[data-testid="signup-submit"]');
+    await waitText(page, 'Please tick this to continue.');
+    await click(page, '#signup-accept');
+    if (shotName) await shot(page, shotName);
+    await click(page, '[data-testid="signup-submit"]');
+    await page.waitForFunction(() => location.pathname === '/verify-email', { timeout: 20000 });
+    await waitText(page, 'Confirm your email');
+    await waitText(page, email);
+    const code = await mailedCode(email);
+    await type(page, '[data-testid="verify-code"]', '000000');
+    await click(page, btn('Confirm'));
+    await waitText(page, 'Wrong code');
+    await type(page, '[data-testid="verify-code"]', code);
+    await click(page, btn('Confirm'));
+    await waitText(page, 'Your email is confirmed.');
+  }
+
   const S = {};
 
   await check('the app opens in Turkish; the language button switches to English', async () => {
@@ -224,28 +304,40 @@ async function main() {
     }
   });
 
-  await check('sign-in screen offers Client / Provider', async () => {
+  await check('sign-in screen: Client / Provider, forgot password and create account', async () => {
+    await waitText(pat, 'Forgot password?');
+    await waitText(pat, 'Create account');
     await shot(pat, '01-client-welcome');
     await click(doc, tab('Provider'));
   });
 
   await check('wrong role is explained', async () => {
     await click(doc, tab('Client'));
-    await type(doc, field('Username'), 'admin');
+    await type(doc, field('Email or username'), 'admin');
     await type(doc, field('Password'), 'admin-pass-1');
     await click(doc, btn('Sign in'));
     await waitText(doc, 'This is a provider account.');
-    await click(doc, btn('Sign in as provider'));
+    await click(doc, btn('Sign in as a provider'));
   });
 
-  await check('admin provider signs in and is asked to set up the profile', async () => {
+  await check('the admin signs in, reads the notice and the provider terms, then sets up the profile', async () => {
     await click(doc, btn('Sign in'));
+    await doc.waitForFunction(() => location.pathname === '/consent', { timeout: 10000 });
+    await waitText(doc, 'Privacy Notice');
+    await waitText(doc, 'Provider Terms');
+    await click(doc, '#consent-read');
+    const stillDisabled = await doc.$eval('[data-testid="consent-accept"]', (b) => b.disabled);
+    if (!stillDisabled) throw new Error('a provider could continue without accepting the terms');
+    await click(doc, '#consent-terms');
+    await shot(doc, '02a-provider-consent');
+    await click(doc, '[data-testid="consent-accept"]');
     await doc.waitForFunction(() => location.pathname === '/setup', { timeout: 10000 });
-    await waitText(doc, 'Welcome, provider!');
+    await waitText(doc, 'Welcome!');
     await type(doc, field('First name'), 'Ayşe');
     await type(doc, field('Last name'), 'Kaya');
-    await type(doc, field('Specialty'), 'Orthodontics');
-    await type(doc, field('Venue name'), 'Moda Venue');
+    await type(doc, field('Business name'), 'Kaya Studio');
+    await type(doc, field('What do you do?'), 'Music lessons');
+    await type(doc, field('Location name'), 'Moda Location');
     await type(doc, field('Address'), 'Moda Cd. 12, Kadıköy');
     await shot(doc, '02-provider-setup');
     await click(doc, btn('Save and continue'));
@@ -274,7 +366,7 @@ async function main() {
     await waitText(pat, 'Create your password');
     const shown = await pat.$eval('[data-testid="activation-username"]', (e) => e.textContent);
     if (shown !== 'ali.veli') throw new Error(`username shown: ${shown}`);
-    await waitText(pat, 'Account created by Dr. Ayşe Kaya');
+    await waitText(pat, 'Account created by Ayşe Kaya');
     await type(pat, field('New password'), 'client-pass-1');
     await type(pat, field('Repeat password'), 'client-pass-2');
     await waitText(pat, "The passwords don't match");
@@ -289,37 +381,31 @@ async function main() {
     await pat.waitForFunction(() => location.pathname === '/consent', { timeout: 10000 });
   });
 
-  await check('KVKK: the client reads the notice and gives explicit consent before anything else', async () => {
-    await waitText(pat, 'Your personal data');
-    await waitText(pat, 'Information notice');
+  await check('KVKK: the client reads the privacy notice before anything else', async () => {
+    await waitText(pat, 'Privacy Notice');
     await waitText(pat, 'Personal Data Protection Law');
+    await noText(pat, 'Provider Terms', 2000);
     await noSideways(pat, 'consent');
     const disabled = await pat.$eval('[data-testid="consent-accept"]', (b) => b.disabled);
-    if (!disabled) throw new Error('could continue without ticking the boxes');
+    if (!disabled) throw new Error('could continue without ticking the box');
     await click(pat, '#consent-read');
-    await click(pat, '#consent-agree');
     await shot(pat, '04b-client-consent');
     await click(pat, '[data-testid="consent-accept"]');
     await pat.waitForFunction(() => location.pathname === '/setup', { timeout: 10000 });
   });
 
-  await check('client fills in their information and picks the venue from the popup', async () => {
+  await check('client fills in their information and picks the location from the popup', async () => {
     await waitText(pat, 'Your account was created by');
-    await waitText(pat, 'Dr. Ayşe Kaya');
-    // The provider already chose the venue when creating the account; the client can still change it.
-    await waitText(pat, 'Moda Venue');
-    await click(pat, X('//label[.//span[normalize-space()="Where are you being treated?"]]/following-sibling::button'));
-    await click(pat, X('//div[@role="dialog"]//button[.//span[normalize-space()="Moda Venue"]]'));
-    await waitText(pat, 'Moda Venue');
-    await setValue(pat, field('Date of birth'), '1990-05-17');
-    const shownDob = await pat.$eval(field('Date of birth'), (e) => e.value);
-    if (shownDob !== '17.05.1990') throw new Error(`date of birth shows "${shownDob}", expected 17.05.1990`);
-    await type(pat, field('T.C. ID number'), '10000000147');
-    await waitText(pat, "This isn't a valid T.C. ID number");
-    await type(pat, field('T.C. ID number'), '10000000146');
-    await noText(pat, "This isn't a valid T.C. ID number");
+    await waitText(pat, 'Ayşe Kaya');
+    // The provider already chose the location when creating the account; the client can still change it.
+    await waitText(pat, 'Moda Location');
+    await click(pat, X('//label[.//span[normalize-space()="Where do you usually go?"]]/following-sibling::button'));
+    await click(pat, X('//div[@role="dialog"]//button[.//span[normalize-space()="Moda Location"]]'));
+    await waitText(pat, 'Moda Location');
+    // Only contact details: no ID number, date of birth or health questions.
+    for (const gone of ['T.C.', 'Date of birth', 'Allergies', 'Blood']) await noText(pat, gone, 1000);
     await type(pat, field('Phone'), '+90 555 123 45 67');
-    await type(pat, field('Allergies', 'textarea'), 'Penicillin');
+    await type(pat, field('City'), 'İstanbul');
     await shot(pat, '05-client-setup');
     await click(pat, btn('Save and continue'));
     await pat.waitForFunction(() => location.pathname === '/', { timeout: 10000 });
@@ -331,8 +417,7 @@ async function main() {
   await check('the provider sees the client’s information (synced)', async () => {
     await doc.goto(`${WEB}/clients`, { waitUntil: 'load' });
     await click(doc, X('//button[.//div[normalize-space()="Ali Veli"]]'));
-    await waitText(doc, 'Penicillin', 15000);
-    await waitText(doc, '10000000146');
+    await waitText(doc, '+90 555 123 45 67', 15000);
     S.clientUrl = doc.url();
     await shot(doc, '07-provider-client-overview');
   });
@@ -349,7 +434,7 @@ async function main() {
     // The provider's day is shown next to the form, with the new appointment on it.
     await doc.waitForSelector('[data-testid="editor-day"]', { visible: true });
     await waitText(doc, '10:00–10:30');
-    await click(doc, btn('Check-up'));
+    await type(doc, field('Type'), 'Guitar lesson');
     await type(doc, field('Details for the client', 'textarea'), 'Please come 10 minutes early.');
     await shot(doc, '08-provider-new-appointment');
     await click(doc, btn('Book appointment'));
@@ -360,7 +445,7 @@ async function main() {
     const t0 = Date.now();
     await waitText(pat, 'Next appointment', 15000);
     log(`appeared on the client's home after ${Date.now() - t0} ms`);
-    await waitText(pat, 'Check-up');
+    await waitText(pat, 'Guitar lesson');
     await pause(400);
     await noSideways(pat, 'client home with appointment');
     await shot(pat, '09-client-home-next-appointment');
@@ -374,7 +459,7 @@ async function main() {
     await waitText(pat, 'Could we move it to the afternoon?');
     await click(pat, btn('Cancel this appointment'));
     await waitText(pat, 'Cancel the appointment?');
-    await type(pat, field('Reason', 'textarea'), 'I have a fever');
+    await type(pat, field('Reason', 'textarea'), 'Something came up at work');
     await shot(pat, '10-client-cancel-dialog');
     await click(pat, X('//div[@role="dialog"]//button[normalize-space()="Cancel appointment"]'));
     await waitText(pat, 'Cancelled by the client');
@@ -385,7 +470,7 @@ async function main() {
   await check('the provider gets an important alert at once', async () => {
     await doc.goto(`${WEB}/`, { waitUntil: 'load' });
     await waitText(doc, 'Appointment cancelled', 15000);
-    await waitText(doc, 'I have a fever');
+    await waitText(doc, 'Something came up at work');
     await shot(doc, '12-provider-home-cancel-alert');
   });
 
@@ -403,7 +488,7 @@ async function main() {
   await check('provider makes a payment plan: 10.000 with 2.000 initial over 4 months', async () => {
     await doc.goto(`${S.clientUrl}?tab=payments`, { waitUntil: 'load' });
     await click(doc, btn('New payment plan'));
-    await type(doc, field('Plan name'), 'Braces');
+    await type(doc, field('Plan name'), 'Course fee');
     await type(doc, field('Total amount'), '10.000');
     await type(doc, field('Initial payment'), '2.000');
     await setValue(doc, 'input[type="number"][max="240"]', '4');
@@ -425,10 +510,10 @@ async function main() {
     await doc.goto(`${S.clientUrl}?tab=plan`, { waitUntil: 'load' });
     log(`page load took ${Date.now() - t0} ms`);
     await click(doc, btn('New plan'));
-    await type(doc, field('Plan name'), 'Orthodontic plan');
+    await type(doc, field('Plan name'), 'Guitar course');
     await click(doc, X('//div[@role="dialog"]//button[normalize-space()="Save"]'));
     await dialogsClosed(doc);
-    for (const s of ['Impressions and X-rays', 'Fit the braces', 'Monthly adjustment']) {
+    for (const s of ['Basics and tuning', 'First chords', 'First song']) {
       await type(doc, 'input[placeholder^="Add a step"]', s);
       await click(doc, btn('Add'));
       await waitText(doc, s);
@@ -437,7 +522,7 @@ async function main() {
     await waitText(doc, '1 of 3 done');
     await doc.goto(`${S.clientUrl}?tab=notes`, { waitUntil: 'load' });
     await click(doc, btn('New note'));
-    await type(doc, field('Note', 'textarea'), 'Brush carefully around the brackets.');
+    await type(doc, field('Note', 'textarea'), 'Practise 15 minutes every day.');
     await click(doc, X('//label[.//span[normalize-space()="Share with the client"]]//button[@role="switch"]'));
     await click(doc, X('//div[@role="dialog"]//button[normalize-space()="Save"]'));
     await dialogsClosed(doc);
@@ -446,17 +531,17 @@ async function main() {
 
   await check('the client sees plan, payments and the shared note — read only', async () => {
     await pat.goto(`${WEB}/records`, { waitUntil: 'load' });
-    await waitText(pat, 'Orthodontic plan', 15000);
+    await waitText(pat, 'Guitar course', 15000);
     await waitText(pat, '1 of 3 done');
     await noSideways(pat, 'records');
     await shot(pat, '17-client-records-plan');
     await click(pat, tab('Payments'));
-    await waitText(pat, 'Braces');
+    await waitText(pat, 'Course fee');
     const canEdit = await pat.$(btn('Mark paid'));
     if (canEdit) throw new Error('client can mark payments paid');
     await shot(pat, '18-client-records-payments');
     await click(pat, tab('Notes'));
-    await waitText(pat, 'Brush carefully around the brackets.');
+    await waitText(pat, 'Practise 15 minutes every day.');
   });
 
   await check('notifications page lists what happened', async () => {
@@ -468,11 +553,11 @@ async function main() {
 
   await check('the client sees who opened their records, and can download their data', async () => {
     await pat.goto(`${WEB}/settings#privacy`, { waitUntil: 'load' });
-    await waitText(pat, 'Privacy (KVKK)');
-    await waitText(pat, 'Given on');
+    await waitText(pat, 'Privacy and account');
+    await waitText(pat, 'Read on');
     await press(pat, X('//button[.//span[normalize-space()="Who accessed my records"]]'));
     await waitText(pat, 'Viewed the record', 10000);
-    await waitText(pat, 'Dr. Ayşe Kaya');
+    await waitText(pat, 'Ayşe Kaya');
     await waitText(pat, 'Changed the record');
     await noSideways(pat, 'access log');
     await shot(pat, '19b-client-access-log');
@@ -495,12 +580,147 @@ async function main() {
     await shot(doc, '23-admin-clients');
     await click(doc, X('//div[@data-client="ali.veli"]//button[normalize-space()="Access log"]'));
     await doc.waitForSelector('[data-audit="record_view"]', { timeout: 10000 });
-    await waitText(doc, 'Consent given');
+    await waitText(doc, 'Acknowledged the notice');
     await shot(doc, '24-admin-audit-log');
     await click(doc, tab('KVKK'));
     await waitText(doc, 'Data controller');
     await shot(doc, '25-admin-kvkk');
   });
+
+  // ---- open sign-up: a business and a client find each other through a link ----------------
+
+  const pro = await freshPage('pro2', false);
+  const newbie = await freshPage('client2', true);
+
+  await check('a new business signs up with email (spam puzzle + emailed code) and adds a location', async () => {
+    const { page } = pro;
+    await page.goto(`${WEB}/welcome`, { waitUntil: 'load' });
+    await click(page, tab('Provider'));
+    await click(page, '[data-testid="to-signup"]');
+    await page.waitForFunction(() => location.pathname === '/signup', { timeout: 8000 });
+    await waitText(page, 'Create a business account');
+    await signUp(
+      page,
+      { first: 'Deniz', last: 'Demir', business: 'Demir Studio', email: 'deniz@example.test', password: 'deniz-pass-1' },
+      '40-pro-signup'
+    );
+    // The account is new: the first-run setup asks for a location.
+    await page.waitForFunction(() => location.pathname === '/setup', { timeout: 10000 });
+    await waitText(page, 'Your first location');
+    const prefilled = await page.$eval(field('Business name'), (e) => e.value);
+    if (prefilled !== 'Demir Studio') throw new Error(`business name shows "${prefilled}"`);
+    await type(page, field('What do you do?'), 'Hairdresser');
+    await type(page, field('Location name'), 'Demir Studio');
+    await shot(page, '41-pro-setup');
+    await click(page, btn('Save and continue'));
+    await page.waitForFunction(() => location.pathname === '/', { timeout: 10000 });
+    await waitText(page, "Today's schedule");
+  });
+
+  await check('the business shares its link and QR code', async () => {
+    const { page } = pro;
+    await page.goto(`${WEB}/clients`, { waitUntil: 'load' });
+    await click(page, '[data-testid="join-link-card"]');
+    const el = await page.waitForSelector('[data-testid="join-url"]', { timeout: 10000 });
+    S.joinUrl = (await el.evaluate((e) => e.textContent)).trim();
+    if (!S.joinUrl.startsWith(`${WEB}/j/`)) throw new Error(`join link: ${S.joinUrl}`);
+    await page.waitForSelector('[data-testid="join-link"] svg path', { timeout: 5000 });
+    await pause(400); // the dialog fades in
+    await shot(page, '42-pro-join-link');
+    await page.keyboard.press('Escape');
+  });
+
+  await check('a new client opens the link, creates an account and connects', async () => {
+    const { page } = newbie;
+    await page.goto(S.joinUrl, { waitUntil: 'load' });
+    await page.waitForSelector('[data-testid="join-page"]', { timeout: 10000 });
+    await waitText(page, 'Demir Studio');
+    await waitText(page, 'Hairdresser');
+    await noSideways(page, 'join page');
+    await shot(page, '43-client2-join-page');
+    await click(page, btn('Create an account and connect'));
+    await page.waitForFunction(() => location.pathname === '/signup', { timeout: 8000 });
+    await waitText(page, 'Create your account');
+    await signUp(page, { first: 'Elif', last: 'Yıldız', email: 'elif@example.test', password: 'elif-pass-1' }, '44-client2-signup');
+    // Confirmed: back to the business's link.
+    await page.waitForSelector('[data-testid="join-connect"]', { timeout: 10000 });
+    await click(page, '[data-testid="join-connect"]');
+    await page.waitForFunction(() => location.pathname === '/setup', { timeout: 15000 });
+    await waitText(page, "You're connected with");
+    await waitText(page, 'Deniz Demir');
+    await type(page, field('Phone'), '+90 555 987 65 43');
+    await click(page, btn('Save and continue'));
+    await page.waitForFunction(() => location.pathname === '/', { timeout: 10000 });
+    await waitText(page, 'No upcoming appointments');
+    await noSideways(page, 'client2 home');
+    await shot(page, '45-client2-home');
+  });
+
+  await check('the business is told and sees the new client', async () => {
+    const { page } = pro;
+    await page.goto(`${WEB}/notifications`, { waitUntil: 'load' });
+    await waitText(page, 'Elif Yıldız joined through your link', 15000);
+    await page.goto(`${WEB}/clients`, { waitUntil: 'load' });
+    await click(page, X('//button[.//div[normalize-space()="Elif Yıldız"]]'));
+    await waitText(page, '+90 555 987 65 43', 15000);
+    await shot(page, '46-pro-new-client');
+  });
+
+  await check('forgot password: a code by email, a new password, signed in', async () => {
+    const { ctx, page } = await freshPage('forgot', true);
+    await page.goto(`${WEB}/welcome`, { waitUntil: 'load' });
+    await click(page, X('//a[normalize-space()="Forgot password?"]'));
+    await page.waitForFunction(() => location.pathname === '/forgot', { timeout: 8000 });
+    const before = mailsTo('elif@example.test');
+    await type(page, field('Email'), 'elif@example.test');
+    await click(page, btn('Send code'));
+    const code = await mailedCode('elif@example.test', before);
+    await type(page, field('Code'), code);
+    await type(page, field('New password'), 'elif-pass-2');
+    await type(page, field('Repeat password'), 'elif-pass-2');
+    await shot(page, '47-forgot-password');
+    await click(page, btn('Save password and sign in'));
+    await page.waitForFunction(() => location.pathname === '/', { timeout: 10000 });
+    await waitText(page, 'No upcoming appointments');
+    // The reset signed the other devices out: the phone notices and asks to sign in again.
+    await newbie.page.goto(`${WEB}/`, { waitUntil: 'load' });
+    await newbie.page.waitForFunction(() => location.pathname === '/welcome', { timeout: 15000 });
+    await type(newbie.page, field('Email or username'), 'elif@example.test');
+    await type(newbie.page, field('Password'), 'elif-pass-2');
+    await click(newbie.page, btn('Sign in'));
+    await newbie.page.waitForFunction(() => location.pathname === '/', { timeout: 10000 });
+    delete pages.forgot;
+    await ctx.close();
+  });
+
+  await check('the client deletes their account (Settings → Privacy)', async () => {
+    const { page } = newbie;
+    await page.goto(`${WEB}/settings#privacy`, { waitUntil: 'load' });
+    await press(page, '[data-testid="delete-account"]');
+    await waitText(page, 'Delete your account?');
+    await type(page, field('Current password'), 'wrong-password');
+    await click(page, '[data-testid="delete-confirm"]');
+    await waitText(page, 'The current password is wrong.');
+    await type(page, field('Current password'), 'elif-pass-2');
+    await shot(page, '48-client2-delete-account');
+    await click(page, '[data-testid="delete-confirm"]');
+    await page.waitForFunction(() => location.pathname === '/welcome', { timeout: 10000 });
+    await waitText(page, 'Your account has been deleted.');
+    // It's gone: signing in fails.
+    await type(page, field('Email or username'), 'elif@example.test');
+    await type(page, field('Password'), 'elif-pass-2');
+    await click(page, btn('Sign in'));
+    await waitText(page, 'Wrong username or password.');
+    // …and the business's list drops the client.
+    await pro.page.goto(`${WEB}/clients`, { waitUntil: 'load' });
+    await noText(pro.page, 'Elif Yıldız', 15000);
+    delete pages.pro2;
+    delete pages.client2;
+    await pro.ctx.close();
+    await newbie.ctx.close();
+  });
+
+  // ---- the first client again --------------------------------------------------------------
 
   await check('Turkish and dark mode', async () => {
     await pat.evaluate(() => {
@@ -539,7 +759,7 @@ async function main() {
     await phone.goto(`${WEB}/welcome`, { waitUntil: 'load' });
     await click(phone, X('//button[normalize-space()="TR"]'));
     await click(phone, tab('Provider'));
-    await type(phone, field('Username'), 'admin');
+    await type(phone, field('Email or username'), 'admin');
     await type(phone, field('Password'), 'admin-pass-1');
     await click(phone, btn('Sign in'));
     await waitText(phone, "Today's schedule", 15000);
@@ -555,7 +775,10 @@ async function main() {
     await click(phone, X('//div[@role="dialog"]//button[.//span[normalize-space()="Ali Veli"]]'));
     await setValue(phone, field('Date'), S.date);
     await setValue(phone, field('Time'), '11:00');
-    await click(phone, btn('Check-up'));
+    // The provider's own earlier types are offered as one-tap choices.
+    await click(phone, X('//div[@data-testid="recent-titles"]//button[normalize-space()="Guitar lesson"]'));
+    const typed = await phone.$eval(field('Type'), (e) => e.value);
+    if (typed !== 'Guitar lesson') throw new Error(`type shows "${typed}"`);
     await phone.waitForSelector('[data-testid="editor-day"]', { visible: true });
     await waitText(phone, '11:00–11:30');
     await noSideways(phone, 'booking form (phone)');
@@ -594,7 +817,7 @@ async function main() {
     await ctx.close();
   });
 
-  await check('installed apps: "update required" below the minimum, the update banner otherwise', async () => {
+  await check('the desktop app (Orthena Pro): "update required" below the minimum, the update banner otherwise', async () => {
     // Pose as the desktop app (what Tauri puts on window.__TAURI__) at a given version,
     // and answer GitHub's "latest release" ourselves so the test doesn't depend on it.
     const ctx = await browser.createBrowserContext();
@@ -620,7 +843,7 @@ async function main() {
           body: JSON.stringify({
             tag_name: 'v1.0.5',
             html_url: 'https://github.com/zekicandemiralay/Orthena/releases/tag/v1.0.5',
-            assets: [{ name: 'Orthena_1.0.5_x64-setup.exe', browser_download_url: 'https://example.test/setup.exe' }],
+            assets: [{ name: 'Orthena.Pro_1.0.5_x64-setup.exe', browser_download_url: 'https://example.test/setup.exe' }],
           }),
         });
       } else r.continue();
@@ -637,8 +860,10 @@ async function main() {
     await desk.evaluate(() => localStorage.setItem('fake_version', '1.0.2'));
     await desk.reload({ waitUntil: 'load' });
     await noText(desk, 'Güncelleme gerekli');
-    await click(desk, tab('Doktor'));
-    await type(desk, field('Kullanıcı adı'), 'admin');
+    // The desktop app is Orthena Pro: providers only, no Client / Provider switch.
+    if (await desk.$(tab('Müşteri'))) throw new Error('the desktop app offers the client sign-in');
+    await waitText(desk, 'Orthena Pro');
+    await type(desk, field('E-posta veya kullanıcı adı'), 'admin');
     await type(desk, field('Şifre'), 'admin-pass-1');
     await click(desk, btn('Giriş yap'));
     await waitText(desk, 'Güncelleme var — v1.0.5', 20000);

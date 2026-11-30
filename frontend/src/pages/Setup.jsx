@@ -79,7 +79,7 @@ function ClientSetup() {
           <div className="flex items-center gap-3">
             <Avatar name={creator.name} photo={creator.profile?.photo} size={48} />
             <div className="min-w-0">
-              <p className="text-xs font-medium uppercase tracking-wide text-neutral-500">{t('setup.createdBy')}</p>
+              <p className="text-xs font-medium uppercase tracking-wide text-neutral-500">{creator.link.created_by_provider ? t('setup.createdBy') : t('setup.connectedWith')}</p>
               <p className="truncate text-lg font-semibold">{creator.name}</p>
               {creator.profile?.profession && <p className="truncate text-sm text-neutral-500">{creator.profile.profession}</p>}
             </div>
@@ -165,7 +165,7 @@ function ProviderSetupForm({ profile, hasVenues, onDone, me, t }) {
     if (!ok) return;
     setBusy(true);
     const changed = Object.fromEntries(Object.entries(v).filter(([k, x]) => (profile[k] ?? '') !== x));
-    if (Object.keys(changed).length) await saveProfile('provider', me.id, changed);
+    await saveProfile('provider', me.id, { ...changed, completed_at: serverIso() });
     if (!hasVenues && venue.name.trim()) await saveVenue(me.id, { name: venue.name.trim(), address: venue.address.trim(), color: '#0d9488', sort_order: 0 });
     setBusy(false);
     onDone();

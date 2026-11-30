@@ -156,8 +156,9 @@ export default function App() {
       return undefined;
     }
     loadPrivacy(user).catch(() => {});
-    // A join link opened before signing in: continue there.
-    if (user.kind === 'client') {
+    // A join link opened before signing in: continue there (a new sign-up first
+    // confirms the email; VerifyEmail continues to the link afterwards).
+    if (user.kind === 'client' && user.trusted) {
       const join = takePendingJoin();
       if (join) navigate(`/j/${join}`);
     }

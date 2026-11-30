@@ -16,7 +16,7 @@ jobs:
         with:
           node-version: 22
 
-      - name: Backend (API, permissions, sync merge, KVKK, audit, backups)
+      - name: Backend (API, permissions, sync, sign-up, email codes, join links, deletion, push, backups)
         working-directory: backend
         run: npm ci && npm test
 
@@ -65,7 +65,7 @@ jobs:
           docker network create qa
           docker run -d --name backend --network qa -e APP_SECRET=ci-only-secret -e ADMIN_PASSWORD=ci-admin-pass-1 \
             -e BACKUP_KEY="$(openssl rand -base64 32)" -e BACKUP_DIR=/app/backups qa-backend
-          docker run -d --name frontend --network qa -p 4011:443 -v "$PWD/certs:/etc/nginx/ssl:ro" qa-frontend
+          docker run -d --name frontend --network qa -p 4011:443 -e TLS_CERT_NAME=quarcnet0.tail84500c.ts.net -v "$PWD/certs:/etc/nginx/ssl:ro" qa-frontend
           docker exec frontend nginx -t
 
       - name: Answers through nginx
@@ -75,6 +75,9 @@ jobs:
           test "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost:4011/api/sync/pull)" = 401
           test "$(curl -sk -o /dev/null -w '%{http_version}' --http2 https://localhost:4011/)" = 2
           curl -skf https://localhost:4011/api/privacy/texts | grep -q 'KVKK'
+          curl -skf https://localhost:4011/api/auth/challenge | grep -q challenge
+          # The public pages the stores link to are served (by the web app).
+          for p in privacy terms support delete-account j/abc; do curl -skf "https://localhost:4011/$p" | grep -q '<div id="root">'; done
 
       - name: Encrypted backup inside the container
         run: |
@@ -86,3 +89,32 @@ jobs:
         run: |
           docker logs backend || true
           docker logs frontend || true
+
+  # The Android apps compile (both apps, both channels) — the release builds them signed.
+  android:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build Orthena (GitHub APK) and Orthena Pro (Play bundle)
+        run: |
+          (cd frontend && npm ci)
+          cd mobile && npm ci
+          node scripts/build-web.cjs client github && npx cap sync android
+          (cd android && chmod +x gradlew && ./gradlew --no-daemon assembleClientGithubDebug)
+          node scripts/build-web.cjs pro play && npx cap sync android
+          (cd android && ./gradlew --no-daemon bundleProPlayRelease)
+      - name: The Play build can't install updates; the GitHub build can
+        working-directory: mobile/android/app/build/intermediates
+        run: |
+          gh=$(find . -path '*merged_manifest*clientGithubDebug*' -name AndroidManifest.xml | head -1)
+          play=$(find . -path '*merged_manifest*proPlayRelease*' -name AndroidManifest.xml | head -1)
+          grep -q REQUEST_INSTALL_PACKAGES "$gh"
+          ! grep -q REQUEST_INSTALL_PACKAGES "$play"
+          ! grep -q SCHEDULE_EXACT_ALARM "$play"

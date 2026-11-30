@@ -82,6 +82,7 @@ const TABLES = {
       bio: F.text(2000),
       photo: F.image(),
       currency: F.oneOf(CURRENCIES, 'TRY'),
+      completed_at: F.iso(), // the first-run setup (profile + first location) was done
     },
     pull: (user) =>
       isProvider(user)

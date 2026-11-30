@@ -27,7 +27,7 @@ export function watchSetup(user) {
       return !!p && !p.completed_at;
     }
     const d = await db.provider_profiles.get(user.id);
-    return !!d && !d.first_name;
+    return !!d && !d.completed_at;
   }).subscribe({
     next: (needs) => useSetupStore.setState({ needs }),
     error: () => {},

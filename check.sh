@@ -9,7 +9,7 @@ warn() { printf "  ${YELLOW}⚠${NC} %s\n" "$1"; }
 fail() { printf "  ${RED}✗${NC} %s\n" "$1"; FAIL=$((FAIL+1)); }
 
 [ -f .env ] && { set -a; source .env 2>/dev/null; set +a; } || warn "No .env file found"
-BASE="https://localhost:4011"
+BASE="https://localhost:${HTTPS_PORT:-4011}"
 
 printf "\n${BOLD}Orthena — diagnostic${NC}  $(date '+%Y-%m-%d %H:%M:%S')\n\n"
 docker info &>/dev/null || { printf "  ${RED}✗ Docker not accessible (try sudo)${NC}\n"; exit 1; }
@@ -20,6 +20,9 @@ done
 
 [ -n "$APP_SECRET" ] && [ ${#APP_SECRET} -ge 32 ] && ok "APP_SECRET is set" || fail "APP_SECRET missing or short (openssl rand -hex 32)"
 [ -n "$VAPID_PUBLIC_KEY" ] && ok "Web Push keys set" || warn "No VAPID keys: no Web Push (in-app and Android notifications still work)"
+[ -n "$SMTP_HOST" ] && ok "Email (SMTP) set up" || warn "No SMTP: sign-up and reset codes are only in the backend log (fine for testing, not for real users)"
+[ -n "$APNS_KEY" ] && ok "iPhone push (APNs) key set" || warn "No APNs key: iPhone apps get notifications only while open"
+[ -n "$FCM_SERVICE_ACCOUNT" ] && ok "Android push (Firebase) set" || warn "No Firebase key: Android apps check for news every ~15 minutes"
 
 if [ -n "$BACKUP_KEY" ]; then
   ok "BACKUP_KEY is set (backups are encrypted)"

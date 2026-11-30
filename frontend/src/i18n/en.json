@@ -122,6 +122,7 @@
     "clientIntro": "Tell us a little about yourself. Only the providers you are connected to can see this.",
     "providerIntro": "Set up your profile — your clients will see your name and photo.",
     "createdBy": "Your account was created by",
+    "connectedWith": "You're connected with",
     "whichVenue": "Where do you usually go?",
     "pickVenue": "Choose a location",
     "noVenues": "No locations added yet",

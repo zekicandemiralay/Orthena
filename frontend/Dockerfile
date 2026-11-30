@@ -8,5 +8,6 @@ RUN npm run build
 
 FROM nginx:alpine
 COPY --from=builder /app/dist /usr/share/nginx/html
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# A template: nginx fills in ${TLS_CERT_NAME} from the environment when it starts.
+COPY nginx.conf /etc/nginx/templates/default.conf.template
 EXPOSE 443

@@ -1,16 +1,28 @@
 name: Release
 
-# Tag vX.Y.Z and push: builds the desktop installers (Windows, macOS Apple
-# silicon + Intel, Linux) and the signed Android APK, attaches them to one
-# GitHub release, then publishes it.
+# Tag vX.Y.Z and push. After all tests pass:
+#   - Orthena Pro desktop installers (Windows, macOS Apple silicon + Intel, Linux)
+#   - Android, for Orthena and Orthena Pro: a signed APK (GitHub, for testing)
+#     and a signed App Bundle (.aab) to upload to Google Play
+#   - iPhone, for Orthena and Orthena Pro: uploaded to App Store Connect /
+#     TestFlight when the Apple secrets are set; otherwise just compiled
+# The GitHub release is published once desktop and Android are attached.
 #
-# Android needs repository secrets KEYSTORE_BASE64 (base64 of the keystore,
-# key alias orthena) and KEYSTORE_PASSWORD.
+# Repository secrets:
+#   KEYSTORE_BASE64, KEYSTORE_PASSWORD     Android upload/signing key (alias orthena)
+#   GOOGLE_SERVICES_JSON (optional)        base64 of Firebase's google-services.json (Android push)
+#   APP_STORE_CONNECT_KEY (optional)       base64 of the App Store Connect API key (.p8, Admin role)
+#   APP_STORE_CONNECT_KEY_ID, APP_STORE_CONNECT_ISSUER_ID, APPLE_TEAM_ID
+# Repository variable:
+#   SERVER_URL                             the server the apps talk to (default: the test server)
 
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
+
+env:
+  SERVER_URL: ${{ vars.SERVER_URL || 'https://quarcnet0.tail84500c.ts.net:4011' }}
 
 jobs:
   # All tests (and the Docker build) first: a red build never becomes a release.
@@ -32,21 +44,22 @@ jobs:
           script: |
             const tag = context.ref.startsWith('refs/tags/') ? context.ref.replace('refs/tags/', '') : context.ref;
             const body = [
-              '## Installation',
+              '## Downloads',
               '',
-              '| Platform | File |',
-              '|----------|------|',
-              '| Android | `Orthena-Android.apk` |',
-              '| Windows | `*_x64-setup.exe` |',
-              '| macOS (Apple silicon M1–M4) | `*_aarch64.dmg` |',
-              '| macOS (Intel) | `*_x64.dmg` |',
-              '| Linux | `*_amd64.deb` or `*_amd64.AppImage` |',
-              '| iPhone / iPad | open the app address in Safari → Share → **Add to Home Screen** |',
+              '| App | File |',
+              '|-----|------|',
+              '| Orthena (clients), Android | `Orthena-Android.apk` |',
+              '| Orthena Pro (businesses), Android | `Orthena-Pro-Android.apk` |',
+              '| Orthena Pro, Windows | `*_x64-setup.exe` |',
+              '| Orthena Pro, macOS (Apple silicon / Intel) | `*_aarch64.dmg` / `*_x64.dmg` |',
+              '| Orthena Pro, Linux | `*_amd64.deb` or `*_amd64.AppImage` |',
+              '| Google Play upload | `Orthena-Play.aab`, `Orthena-Pro-Play.aab` |',
               '',
-              '**Android:** allow "Install unknown apps" for your browser or file manager, then open the APK.',
+              'iPhone builds go to App Store Connect / TestFlight.',
+              '',
+              '**Android APKs:** allow "Install unknown apps" for your browser or file manager, then open the APK. (The Google Play version updates through the store.)',
               '**macOS:** the app is not notarized — the first time, right-click it → Open.',
-              '**Desktop:** closing the window keeps the app in the tray so notifications (e.g. a cancelled appointment) still arrive; use Quit in the tray menu to end it.',
-              '**Everyone:** Tailscale must be connected. Sign in with the account your provider (or venue admin) created — first time: **Scan QR code** or **Enter code**.',
+              '**Desktop:** closing the window keeps Orthena Pro in the tray so new bookings and cancellations still arrive; use Quit in the tray menu to end it.',
             ].join('\n');
             const { data } = await github.rest.repos.createRelease({
               owner: context.repo.owner,
@@ -92,7 +105,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -103,9 +116,10 @@ jobs:
         with:
           workspaces: desktop/src-tauri -> target
 
-      - name: Install desktop dependencies
+      - name: Install desktop dependencies and point the app at the server
         working-directory: desktop
-        run: npm install
+        shell: bash
+        run: npm ci && node scripts/configure.cjs
 
       - name: Set version from tag
         if: startsWith(github.ref, 'refs/tags/v')
@@ -128,6 +142,19 @@ jobs:
     needs: create-release
     permissions:
       contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: client
+            flavor: Client
+            apk: Orthena-Android.apk
+            aab: Orthena-Play.aab
+          - app: pro
+            flavor: Pro
+            apk: Orthena-Pro-Android.apk
+            aab: Orthena-Pro-Play.aab
+    name: Android — ${{ matrix.app }}
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -135,65 +162,173 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
-      - name: Build the web app for Android (bundled, talks to the server)
-        working-directory: frontend
-        env:
-          VITE_API_URL: https://quarcnet0.tail84500c.ts.net:4011
-        run: npm install && npm run build
+      - name: Install
+        run: |
+          (cd frontend && npm ci)
+          (cd mobile && npm ci)
 
-      - name: Copy it into the Capacitor web folder
-        working-directory: mobile
-        run: npm install && node scripts/copy-web.cjs && npx cap sync android
-
-      - name: Set version from tag
-        working-directory: mobile/android
+      - name: Version from the tag
         run: |
           TAG=${GITHUB_REF#refs/tags/v}
-          # MAJOR*10000 + MINOR*100 + PATCH, so versionCode always grows (Android refuses lower ones).
+          case "$TAG" in [0-9]*.[0-9]*.[0-9]*) ;; *) TAG=0.0.${{ github.run_number }} ;; esac
           IFS='.' read -r MAJOR MINOR PATCH <<< "$TAG"
-          CODE=$((MAJOR * 10000 + MINOR * 100 + ${PATCH:-0}))
-          sed -i "s/versionCode [0-9]*/versionCode $CODE/" app/build.gradle
-          sed -i "s/versionName \"[^\"]*\"/versionName \"$TAG\"/" app/build.gradle
+          # MAJOR*10000 + MINOR*100 + PATCH: always grows (Android and Play refuse lower ones).
+          echo "VERSION_NAME=$TAG" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$((MAJOR * 10000 + MINOR * 100 + PATCH))" >> "$GITHUB_ENV"
+          echo "VITE_APP_VERSION=$TAG" >> "$GITHUB_ENV"
 
-      - name: Decode keystore
-        run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > mobile/android/app/release.keystore
-
-      - name: Verify keystore, alias and password
-        working-directory: mobile/android/app
+      - name: Keystore
         run: |
-          if [ ! -s release.keystore ]; then echo "::error::KEYSTORE_BASE64 secret is missing or empty"; exit 1; fi
-          keytool -list -keystore release.keystore -storepass "${{ secrets.KEYSTORE_PASSWORD }}" -alias orthena \
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          if [ ! -s "$RUNNER_TEMP/release.keystore" ]; then echo "::error::KEYSTORE_BASE64 secret is missing or empty"; exit 1; fi
+          keytool -list -keystore "$RUNNER_TEMP/release.keystore" -storepass "${{ secrets.KEYSTORE_PASSWORD }}" -alias orthena >/dev/null \
             || { echo "::error::Keystore could not be opened (password, base64, or alias orthena)"; exit 1; }
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
 
-      - name: Build signed release APK
-        working-directory: mobile/android
+      - name: Firebase (push), when configured
         env:
-          KEYSTORE_PATH: release.keystore
+          GS: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GS" ]; then
+            echo "$GS" | base64 -d > mobile/android/app/google-services.json
+            echo "VITE_FCM=1" >> "$GITHUB_ENV"
+            echo "Firebase push: on"
+          else
+            echo "Firebase push: off (Android checks for news in the background instead)"
+          fi
+
+      - name: Build the GitHub APK and the Google Play bundle
+        working-directory: mobile
+        env:
           STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: orthena
           KEY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-        run: chmod +x gradlew && ./gradlew assembleRelease
+        run: |
+          chmod +x android/gradlew
+          node scripts/build-web.cjs ${{ matrix.app }} github
+          npx cap sync android
+          (cd android && ./gradlew --no-daemon assemble${{ matrix.flavor }}GithubRelease)
+          node scripts/build-web.cjs ${{ matrix.app }} play
+          npx cap sync android
+          (cd android && ./gradlew --no-daemon bundle${{ matrix.flavor }}PlayRelease)
+          mkdir -p "$RUNNER_TEMP/out"
+          cp android/app/build/outputs/apk/${{ matrix.app }}Github/release/app-${{ matrix.app }}-github-release.apk "$RUNNER_TEMP/out/${{ matrix.apk }}"
+          cp android/app/build/outputs/bundle/${{ matrix.app }}PlayRelease/app-${{ matrix.app }}-play-release.aab "$RUNNER_TEMP/out/${{ matrix.aab }}"
 
-      - name: Upload APK to the release
+      - name: Upload to the release
         uses: actions/github-script@v7
         env:
           RELEASE_ID: ${{ needs.create-release.outputs.release_id }}
+          OUT: ${{ runner.temp }}/out
         with:
           script: |
             const fs = require('fs');
-            await github.rest.repos.uploadReleaseAsset({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              release_id: parseInt(process.env.RELEASE_ID),
-              name: 'Orthena-Android.apk',
-              data: fs.readFileSync('mobile/android/app/build/outputs/apk/release/app-release.apk'),
-            });
+            for (const name of ['${{ matrix.apk }}', '${{ matrix.aab }}']) {
+              await github.rest.repos.uploadReleaseAsset({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                release_id: parseInt(process.env.RELEASE_ID),
+                name,
+                data: fs.readFileSync(`${process.env.OUT}/${name}`),
+              });
+            }
+
+  build-ios:
+    needs: create-release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: client
+            bundle: com.orthena.app
+            name: Orthena
+          - app: pro
+            bundle: com.orthena.pro
+            name: Orthena Pro
+    name: iPhone — ${{ matrix.app }}
+    runs-on: macos-latest
+    env:
+      ASC_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
+      ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+      ASC_ISSUER: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install
+        run: |
+          (cd frontend && npm ci)
+          (cd mobile && npm ci)
+
+      - name: Version from the tag
+        run: |
+          TAG=${GITHUB_REF#refs/tags/v}
+          case "$TAG" in [0-9]*.[0-9]*.[0-9]*) ;; *) TAG=0.0.${{ github.run_number }} ;; esac
+          echo "VERSION_NAME=$TAG" >> "$GITHUB_ENV"
+          echo "VITE_APP_VERSION=$TAG" >> "$GITHUB_ENV"
+
+      - name: Web app, icon and launch image for ${{ matrix.name }}
+        working-directory: mobile
+        run: |
+          node scripts/build-web.cjs ${{ matrix.app }} appstore
+          npx cap sync ios
+          if [ "${{ matrix.app }}" = "pro" ]; then
+            A=ios/App/App/Assets.xcassets
+            cp ../branding/ios-pro/AppIcon-512@2x.png $A/AppIcon.appiconset/AppIcon-512@2x.png
+            for f in splash-2732x2732.png splash-2732x2732-1.png splash-2732x2732-2.png; do cp ../branding/ios-pro/splash-2732x2732.png $A/Splash.imageset/$f; done
+          fi
+
+      - name: Compile check (no Apple keys yet)
+        if: env.ASC_KEY == ''
+        working-directory: mobile/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            PRODUCT_BUNDLE_IDENTIFIER=${{ matrix.bundle }} ORTHENA_DISPLAY_NAME="${{ matrix.name }}" \
+            MARKETING_VERSION=$VERSION_NAME CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGNING_ALLOWED=NO build | tail -20
+          echo "::notice::${{ matrix.name }} compiles. Add the App Store Connect secrets to upload it to TestFlight."
+
+      - name: Archive, sign and upload to App Store Connect
+        if: env.ASC_KEY != ''
+        working-directory: mobile/ios/App
+        run: |
+          KEY="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
+          echo "$ASC_KEY" | base64 -d > "$KEY"
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER")
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" "${AUTH[@]}" \
+            DEVELOPMENT_TEAM=$TEAM_ID CODE_SIGN_STYLE=Automatic \
+            PRODUCT_BUNDLE_IDENTIFIER=${{ matrix.bundle }} ORTHENA_DISPLAY_NAME="${{ matrix.name }}" \
+            MARKETING_VERSION=$VERSION_NAME CURRENT_PROJECT_VERSION=${{ github.run_number }} archive | tail -20
+          cat > "$RUNNER_TEMP/export.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${TEAM_ID}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
+            -exportPath "$RUNNER_TEMP/export" "${AUTH[@]}"
+          echo "::notice::${{ matrix.name }} $VERSION_NAME (${{ github.run_number }}) uploaded to App Store Connect. It appears in TestFlight after Apple's processing."
 
   publish-release:
     needs: [create-release, build-desktop, build-android]
