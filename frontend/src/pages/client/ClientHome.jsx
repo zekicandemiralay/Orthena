@@ -32,7 +32,7 @@ export function HomeHero({ subtitle }) {
   const navigate = useNavigate();
   const first = mine?.profile?.first_name || mine?.name || '';
   return (
-    <div className="mb-4 flex items-center gap-3" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+    <div className="mb-4 flex items-center gap-3" style={{ paddingTop: 'var(--safe-area-inset-top, env(safe-area-inset-top, 0px))' }}>
       <div className="min-w-0 flex-1">
         <p className="text-sm text-neutral-500">{fmt.f(new Date(), 'EEEE, d MMMM')}</p>
         <h1 className="truncate text-2xl font-semibold tracking-tight">

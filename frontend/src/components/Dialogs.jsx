@@ -13,7 +13,7 @@ export function Toasts() {
   const toasts = useUi((s) => s.toasts);
   const dismiss = useUi((s) => s.dismiss);
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.5rem)] z-[60] flex flex-col items-center gap-2 px-3 md:bottom-6 md:top-auto">
+    <div className="pointer-events-none fixed inset-x-0 top-[calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px))+0.5rem)] z-[60] flex flex-col items-center gap-2 px-3 md:bottom-6 md:top-auto">
       {toasts.map((t) => (
         <div
           key={t.id}

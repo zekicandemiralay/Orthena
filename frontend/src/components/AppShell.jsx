@@ -97,7 +97,7 @@ export function PageHeader({ title, subtitle, actions, back, children }) {
   return (
     <header
       className="sticky top-0 z-30 border-b border-neutral-200/70 bg-white/85 backdrop-blur-md dark:border-neutral-800/80 dark:bg-neutral-950/85"
-      style={{ paddingTop: 'env(safe-area-inset-top)' }}
+      style={{ paddingTop: 'var(--safe-area-inset-top, env(safe-area-inset-top, 0px))' }}
     >
       <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-3 sm:px-5">
         {back && <IconButton icon="arrow-left" label={t('common.back')} onClick={() => (typeof back === 'string' ? navigate(back) : navigate(-1))} className="-ml-1" />}
@@ -166,7 +166,7 @@ export default function AppShell({ children }) {
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
+      <div className="flex min-w-0 flex-1 flex-col pb-[calc(4rem+var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))] md:pb-0">
         <UpdateBanner />
         <VerifyBanner />
         {children}
@@ -175,7 +175,7 @@ export default function AppShell({ children }) {
       {/* Tab bar (phones) */}
       <nav
         className="fixed inset-x-0 bottom-0 z-40 flex border-t border-neutral-200 bg-white/95 backdrop-blur-md md:hidden dark:border-neutral-800 dark:bg-neutral-950/95"
-        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+        style={{ paddingBottom: 'var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))' }}
       >
         {nav.map((n) => (
           <NavLink

@@ -1,8 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-// Orthena on Windows / macOS / Linux.
+// Orthena Pro on Windows / macOS / Linux.
 //
-// The window shows the app from the Quarc server (always the current version,
+// The window shows the app from the Orthena server (always the current version,
 // signed in with the server's own session cookie). Two things a browser tab
 // can't do:
 //   - closing the window keeps the app running in the tray, so the live
@@ -29,11 +29,11 @@ fn main() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_shell::init())
         .setup(|app| {
-            let open = MenuItem::with_id(app, "open", "Open Orthena", true, None::<&str>)?;
+            let open = MenuItem::with_id(app, "open", "Open Orthena Pro", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open, &quit])?;
             let mut tray = TrayIconBuilder::with_id("main")
-                .tooltip("Orthena")
+                .tooltip("Orthena Pro")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
@@ -65,5 +65,5 @@ fn main() {
             }
         })
         .run(tauri::generate_context!())
-        .expect("error while running Orthena");
+        .expect("error while running Orthena Pro");
 }

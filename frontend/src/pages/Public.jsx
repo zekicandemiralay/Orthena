@@ -16,7 +16,7 @@ function Frame({ title, children }) {
   const { t } = useTranslation();
   return (
     <div className="min-h-full bg-neutral-50 pb-16 dark:bg-neutral-950">
-      <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-5" style={{ paddingTop: 'calc(1.25rem + env(safe-area-inset-top))' }}>
+      <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-5" style={{ paddingTop: 'calc(1.25rem + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)))' }}>
         <Link to="/" className="flex items-center gap-2.5">
           <img src="/logo.png" alt="" className="h-9 w-9 rounded-xl" />
           <span className="font-semibold">Orthena</span>

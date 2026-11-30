@@ -34,8 +34,8 @@ import java.nio.charset.StandardCharsets;
  * read this account's notification feed; sign-out revokes it.
  */
 public class NotifyWorker extends Worker {
-    static final String PREFS = "quarc_notify";
-    static final String EXTRA_URL = "quarc_url";
+    static final String PREFS = "orthena_notify";
+    static final String EXTRA_URL = "orthena_url";
 
     public NotifyWorker(@NonNull Context context, @NonNull WorkerParameters params) {
         super(context, params);

@@ -7,9 +7,9 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        // Our own plugin (background notification check); must be registered before super.onCreate.
-        registerPlugin(NotifyPlugin.class);
-        registerPlugin(UpdaterPlugin.class); // in-app update: download the release APK, open the installer
+        // Our own plugins; they must be registered before super.onCreate.
+        registerPlugin(NotifyPlugin.class); // background notification check (no Firebase)
+        ChannelPlugins.register(this); // the updater, in GitHub builds
         super.onCreate(savedInstanceState);
     }
 }

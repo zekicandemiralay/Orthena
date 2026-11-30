@@ -1,9 +1,13 @@
 {
   "identifier": "default",
-  "description": "The window shows the app from the Quarc server. Tauri lets a page from a server call only what is allowed for its address: system notifications and opening links, nothing else.",
-  "windows": ["main"],
+  "description": "The window shows the app from the Orthena server. Tauri lets a page from a server call only what is allowed for its address: system notifications and opening links, nothing else.",
+  "windows": [
+    "main"
+  ],
   "remote": {
-    "urls": ["https://quarcnet0.tail84500c.ts.net:4011/*"]
+    "urls": [
+      "https://quarcnet0.tail84500c.ts.net:4011/*"
+    ]
   },
   "permissions": [
     "core:default",

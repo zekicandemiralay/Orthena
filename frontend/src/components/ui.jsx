@@ -436,7 +436,7 @@ export function Modal({ open, onClose, title, children, footer, size = 'md', dis
           widths[size],
           className
         )}
-        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+        style={{ paddingBottom: 'var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))' }}
       >
         <div className="mx-auto mt-2 h-1 w-10 flex-shrink-0 rounded-full bg-neutral-300 sm:hidden dark:bg-neutral-700" />
         {(title || dismissable) && (

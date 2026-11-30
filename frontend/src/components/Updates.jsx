@@ -29,7 +29,7 @@ export function UpdateBanner() {
   const s = useUpdates();
   if (!hasUpdate(s) || s.dismissed) return null;
   return (
-    <div className="flex items-center justify-center gap-2 bg-accent px-3 py-2 text-sm font-medium text-white" style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }}>
+    <div className="flex items-center justify-center gap-2 bg-accent px-3 py-2 text-sm font-medium text-white" style={{ paddingTop: 'max(0.5rem, var(--safe-area-inset-top, env(safe-area-inset-top, 0px)))' }}>
       <Icon name="refresh" size={16} />
       <span className="truncate">{t('updates.available', { version: s.latest })}</span>
       <button type="button" onClick={() => install(t, s.url, s.latest)} className="rounded-full bg-white/20 px-3 py-0.5 font-semibold hover:bg-white/30">

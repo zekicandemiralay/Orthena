@@ -27,7 +27,7 @@ import java.util.concurrent.TimeUnit;
  */
 @CapacitorPlugin(name = "OrthenaNotify")
 public class NotifyPlugin extends Plugin {
-    private static final String WORK = "quarc-notify";
+    private static final String WORK = "orthena-notify";
 
     private SharedPreferences prefs() {
         return getContext().getSharedPreferences(NotifyWorker.PREFS, Context.MODE_PRIVATE);

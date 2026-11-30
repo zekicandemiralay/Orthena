@@ -89,7 +89,7 @@ export default function CalendarPage() {
   ];
 
   return (
-    <div className="flex h-[calc(100vh-4rem-env(safe-area-inset-bottom))] flex-col md:h-screen">
+    <div className="flex h-[calc(100vh-4rem-var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))] flex-col md:h-screen">
       <PageHeader
         title={title}
         actions={
@@ -137,7 +137,7 @@ export default function CalendarPage() {
         <button
           type="button"
           onClick={() => openEditor({ defaults: { start: nextHalfHourOn(cursor) } })}
-          className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-30 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-white shadow-float transition active:scale-95 sm:hidden"
+          className="fixed bottom-[calc(5rem+var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))] right-4 z-30 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-white shadow-float transition active:scale-95 sm:hidden"
           aria-label={t('calendar.new')}
         >
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">

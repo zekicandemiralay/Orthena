@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Orthena",
+  "productName": "Orthena Pro",
   "version": "1.0.0",
-  "identifier": "com.orthena.app",
+  "identifier": "com.orthena.pro",
   "build": {
     "beforeDevCommand": "",
     "beforeBuildCommand": "",
@@ -12,9 +12,9 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "publisher": "Quarc",
-    "shortDescription": "Appointments, plan and payment plans",
-    "longDescription": "Orthena: appointments, plans and payment plans between providers and their clients.",
+    "publisher": "Orthena",
+    "shortDescription": "Appointments and clients for your business",
+    "longDescription": "Orthena Pro: appointments, clients, plans and payments for providers. Stays in the tray so new bookings and cancellations still reach you.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -33,7 +33,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Orthena",
+        "title": "Orthena Pro",
         "url": "https://quarcnet0.tail84500c.ts.net:4011",
         "width": 1280,
         "height": 820,

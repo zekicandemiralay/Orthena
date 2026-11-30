@@ -6,10 +6,20 @@
     "allowMixedContent": false,
     "backgroundColor": "#ffffff"
   },
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#ffffff"
+  },
   "plugins": {
     "LocalNotifications": {
       "smallIcon": "ic_stat_notify",
       "iconColor": "#0d9488"
+    },
+    "PushNotifications": {
+      "presentationOptions": []
+    },
+    "SystemBars": {
+      "insetsHandling": "css"
     }
   }
 }

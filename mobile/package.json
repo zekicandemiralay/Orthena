@@ -3,20 +3,20 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "web": "cd ../frontend && cross-env VITE_API_URL=https://quarcnet0.tail84500c.ts.net:4011 npm run build && cd ../mobile && node scripts/copy-web.cjs",
-    "build": "npx cap sync android",
-    "open": "npx cap open android",
-    "icons": "npx capacitor-assets generate --android --iconBackgroundColor \"#ffffff\" --iconBackgroundColorDark \"#0c1114\" --splashBackgroundColor \"#ffffff\" --splashBackgroundColorDark \"#0c1114\""
+    "web": "node scripts/build-web.cjs",
+    "sync": "npx cap sync"
   },
   "dependencies": {
-    "@capacitor/android": "^6.0.0",
-    "@capacitor/app": "^6.0.0",
-    "@capacitor/core": "^6.0.0",
-    "@capacitor/geolocation": "^6.1.1",
-    "@capacitor/local-notifications": "^6.1.0"
+    "@capacitor/android": "8.6.3",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.6.3",
+    "@capacitor/geolocation": "8.2.6",
+    "@capacitor/ios": "8.6.3",
+    "@capacitor/local-notifications": "8.3.1",
+    "@capacitor/push-notifications": "8.1.3"
   },
   "devDependencies": {
     "@capacitor/assets": "^3.0.5",
-    "@capacitor/cli": "^6.0.0"
+    "@capacitor/cli": "8.6.3"
   }
 }
