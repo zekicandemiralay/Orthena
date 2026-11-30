@@ -286,7 +286,7 @@ function PlanEditor({ plan, payments = [], clientId, providerId, onClose }) {
   const [downDate, setDownDate] = useState(plan?.down_payment_date || today());
   const [months, setMonths] = useState(plan?.installments ?? 6);
   const [firstDue, setFirstDue] = useState(plan?.first_due_date || format(addMonths(new Date(), 1), 'yyyy-MM-dd'));
-  const [planId, setPlanId] = useState(plan?.plan_plan_id || '');
+  const [planId, setPlanId] = useState(plan?.for_plan_id || '');
   const [status, setStatus] = useState(plan?.status || 'active');
   const [notes, setNotes] = useState(plan?.notes || '');
   const [busy, setBusy] = useState(false);
@@ -318,7 +318,7 @@ function PlanEditor({ plan, payments = [], clientId, providerId, onClose }) {
       installments: count,
       first_due_date: firstDue,
     };
-    const meta = { title: title.trim(), notes: notes.trim(), plan_plan_id: planId || null, status };
+    const meta = { title: title.trim(), notes: notes.trim(), for_plan_id: planId || null, status };
     try {
       if (!plan) {
         await createPaymentPlan(providerId, clientId, { ...terms, ...meta });

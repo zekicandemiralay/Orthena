@@ -26,6 +26,7 @@ const { providerName, clientName } = require('../lib/names');
 
 const ACTIVE_PROVIDERS_OF = "SELECT provider_id FROM links WHERE client_id = ? AND status = 'active' AND is_deleted = 0";
 const ACTIVE_CLIENTS_OF = "SELECT client_id FROM links WHERE provider_id = ? AND status = 'active' AND is_deleted = 0";
+const ACTIVE_OR_REMOVED_CLIENTS_OF = "SELECT client_id FROM links WHERE provider_id = ? AND status IN ('active','removed') AND is_deleted = 0";
 const LINKED_CLIENTS_OF = "SELECT client_id FROM links WHERE provider_id = ? AND status IN ('pending','active') AND is_deleted = 0";
 
 const isProvider = (u) => u.kind === 'provider';
@@ -72,10 +73,10 @@ const TABLES = {
     scope: {},
     server: {},
     fields: {
-      title: F.text(40),
       first_name: F.text(80),
       last_name: F.text(80),
-      specialty: F.text(120),
+      business_name: F.text(120),
+      profession: F.text(120),
       phone: F.text(40),
       email: F.text(120),
       bio: F.text(2000),
@@ -98,23 +99,16 @@ const TABLES = {
     fields: {
       first_name: F.text(80),
       last_name: F.text(80),
-      birth_date: F.date(),
-      gender: F.oneOf(['', 'female', 'male', 'other'], ''),
-      national_id: F.text(11),
       phone: F.text(40),
       email: F.text(120),
       address: F.text(300),
       city: F.text(80),
-      blood_type: F.oneOf(['', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', '0+', '0-'], ''),
-      allergies: F.text(1000),
-      conditions: F.text(1000),
-      medications: F.text(1000),
-      emergency_name: F.text(120),
-      emergency_phone: F.text(40),
       photo: F.image(),
       completed_at: F.iso(),
     },
-    pull: (user) => (isClient(user) ? ['id = ?', [user.id]] : [`id IN (${ACTIVE_CLIENTS_OF})`, [user.id]]),
+    // A removed client (they deleted their account) still reaches the provider:
+    // as a bare tombstone, so the provider's devices drop the profile too.
+    pull: (user) => (isClient(user) ? ['id = ?', [user.id]] : [`id IN (${ACTIVE_OR_REMOVED_CLIENTS_OF})`, [user.id]]),
     // Created by the server together with the account.
     create: () => null,
     writable: (db, user, row) => {
@@ -122,7 +116,6 @@ const TABLES = {
       if (isProvider(user) && activeLink(db, user.id, row.id)) return Object.keys(TABLES.client_profiles.fields);
       return null;
     },
-    validate: (_db, _user, _before, after) => after.national_id === '' || /^\d{11}$/.test(after.national_id),
     audience: (db, row) => [row.id, ...activeProvidersOf(db, row.id)],
   },
 
@@ -132,10 +125,12 @@ const TABLES = {
   links: {
     scope: { provider_id: F.ref(), client_id: F.ref() },
     server: {
-      status: F.oneOf(['pending', 'active', 'declined', 'withdrawn'], 'pending'),
+      // removed: the client deleted their account (the provider keeps the history)
+      status: F.oneOf(['pending', 'active', 'declined', 'withdrawn', 'removed'], 'pending'),
       client_username: F.text(64),
       client_activated: F.bool(0),
       created_by_provider: F.bool(0),
+      via_link: F.bool(0), // the client joined through the provider's link / QR
       requested_at: F.iso(),
       responded_at: F.iso(),
     },
@@ -405,7 +400,7 @@ const TABLES = {
     server: {},
     fields: {
       title: F.text(200),
-      plan_plan_id: F.ref(),
+      for_plan_id: F.ref(), // the plan (course, programme…) this payment plan belongs to
       currency: F.oneOf(CURRENCIES, 'TRY'),
       total: F.money(),
       down_payment: F.money(),

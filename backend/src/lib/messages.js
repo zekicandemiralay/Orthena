@@ -12,17 +12,16 @@ const T = {
     appt_restored: ['Appointment reinstated', '{provider} · {when}'],
     appt_moved: ['Appointment moved', '{provider} · now {when}'],
     appt_note: ['New note on an appointment', '{author}: {excerpt}'],
-    note_shared: ['New note from your provider', '{provider}: {title}'],
+    note_shared: ['New note', '{provider}: {title}'],
     plan_created: ['New plan', '{provider}: {title}'],
     payplan_created: ['New payment plan', '{provider}: {title}'],
     payment_received: ['Payment recorded', '{amount} · {title}'],
-    link_request: ['A provider wants to add you', '{provider} wants to add you as a client'],
+    link_request: ['Someone wants to add you', '{provider} wants to add you as a client'],
     link_accepted: ['Request accepted', '{client} accepted your request'],
     link_declined: ['Request declined', '{client} declined your request'],
     client_activated: ['Client signed in', '{client} activated their account'],
+    client_joined: ['New client', '{client} joined through your link'],
     daily_summary: ["Today's appointments: {count}", 'The first at {time}'],
-    consent_withdrawn: ['Consent withdrawn', '{client} (@{username}) withdrew their KVKK consent'],
-    deletion_request: ['Data deletion request', '{client} (@{username}): {excerpt}'],
     reason: ' — "{reason}"',
   },
   tr: {
@@ -33,17 +32,16 @@ const T = {
     appt_restored: ['Randevu yeniden alındı', '{provider} · {when}'],
     appt_moved: ['Randevu değişti', '{provider} · yeni zaman {when}'],
     appt_note: ['Randevuya yeni not', '{author}: {excerpt}'],
-    note_shared: ['Doktorunuzdan yeni not', '{provider}: {title}'],
-    plan_created: ['Yeni tedavi planı', '{provider}: {title}'],
+    note_shared: ['Yeni not', '{provider}: {title}'],
+    plan_created: ['Yeni plan', '{provider}: {title}'],
     payplan_created: ['Yeni ödeme planı', '{provider}: {title}'],
     payment_received: ['Ödeme kaydedildi', '{amount} · {title}'],
-    link_request: ['Bir doktor sizi eklemek istiyor', '{provider} sizi hastası olarak eklemek istiyor'],
+    link_request: ['Sizi eklemek isteyen var', '{provider} sizi müşterisi olarak eklemek istiyor'],
     link_accepted: ['İstek kabul edildi', '{client} isteğinizi kabul etti'],
     link_declined: ['İstek reddedildi', '{client} isteğinizi reddetti'],
-    client_activated: ['Hasta giriş yaptı', '{client} hesabını etkinleştirdi'],
+    client_activated: ['Müşteri giriş yaptı', '{client} hesabını etkinleştirdi'],
+    client_joined: ['Yeni müşteri', '{client} bağlantınızla size katıldı'],
     daily_summary: ['Bugün {count} randevu', 'İlki saat {time}'],
-    consent_withdrawn: ['Açık rıza geri alındı', '{client} (@{username}) KVKK açık rızasını geri aldı'],
-    deletion_request: ['Veri silme talebi', '{client} (@{username}): {excerpt}'],
     reason: ' — "{reason}"',
   },
 };
@@ -119,7 +117,7 @@ function urlFor(n, p) {
   if (p.appointment_id) return `/calendar?appointment=${encodeURIComponent(p.appointment_id)}`;
   if (n.kind === 'link_request') return '/';
   if (n.kind === 'daily_summary') return '/calendar';
-  if (n.kind === 'consent_withdrawn' || n.kind === 'deletion_request') return '/settings/admin?tab=clients';
+  if (n.kind === 'client_joined' && p.client_id) return `/clients/${p.client_id}`;
   return '/notifications';
 }
 

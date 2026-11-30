@@ -8,11 +8,32 @@ const { fanout } = require('../lib/fanout');
 const { providerName, clientName } = require('../lib/names');
 const hub = require('../lib/hub');
 const { audit } = require('../lib/audit');
+const pow = require('../lib/pow');
+const P = require('../lib/privacy');
+const { sendCode, checkCode } = require('../lib/emailCodes');
+const { deleteAccount } = require('../lib/deletion');
 
 const router = express.Router();
 
 const loginLimiter = createLimiter({ windowMs: 15 * 60 * 1000, limit: 10 });
 const activationLimiter = createLimiter({ windowMs: 15 * 60 * 1000, limit: 20 });
+// Sign-ups per address: a family or an office shares one, a bot farm doesn't get far.
+const signupLimiter = createLimiter({ windowMs: 60 * 60 * 1000, limit: Number(process.env.SIGNUPS_PER_HOUR || 8) });
+const resetLimiter = createLimiter({ windowMs: 15 * 60 * 1000, limit: 10 });
+
+const tooMany = (res) => res.status(429).json({ error: 'Too many attempts. Try again in a few minutes.', code: 'rate_limited' });
+const passwordProblem = (pw) =>
+  pw.length < 8 ? { error: 'Password must be at least 8 characters', code: 'short' } : pw.length > 200 ? { error: 'Password is too long', code: 'too_long' } : null;
+
+/** By username, or by email when it contains "@". Deleted accounts don't exist any more. */
+function findAccount(db, ident) {
+  const v = String(ident || '').trim().toLowerCase();
+  if (!v) return null;
+  const a = v.includes('@')
+    ? db.prepare('SELECT * FROM accounts WHERE email = ?').get(v)
+    : db.prepare('SELECT * FROM accounts WHERE username = ?').get(v);
+  return a && a.status !== 'deleted' ? a : null;
+}
 
 const WRONG_CODE = 'This username and code don’t match an account waiting for its first sign-in. If you already set a password, sign in instead.';
 
@@ -26,7 +47,7 @@ router.post('/login', async (req, res) => {
   const key = `${ipOf(req)}|${username}`;
   if (loginLimiter.blocked(key)) return res.status(429).json({ error: 'Too many failed attempts. Try again in a few minutes.', code: 'rate_limited' });
 
-  const account = getDb().prepare('SELECT * FROM accounts WHERE username = ?').get(username);
+  const account = findAccount(getDb(), username);
   if (!account || !(await A.checkPassword(String(password), account.password_hash))) {
     loginLimiter.fail(key);
     if (account) audit(null, { actor: null, action: 'login_failed', target: `account:${account.id}`, ip: ipOf(req) });
@@ -186,6 +207,175 @@ router.post('/activation/complete', async (req, res) => {
   A.issueLogin(req, res, fresh, { platform: req.body?.platform, device: req.body?.device });
   hub.notify([account.id]);
   res.json({ ...A.publicAccount(fresh), ...activationDetails(getDb(), fresh) });
+});
+
+// ---- sign up ---------------------------------------------------------------------------
+
+/** A puzzle the app solves before signing up (see lib/pow.js). */
+router.get('/challenge', (_req, res) => res.json(pow.issue()));
+
+/**
+ * Open sign-up: providers in Orthena Pro, clients in Orthena. The account is
+ * active at once; the email address is confirmed with a code (until then the
+ * account can't add clients or join businesses, and it is removed after a
+ * week if never confirmed).
+ */
+router.post('/signup', async (req, res) => {
+  const b = req.body || {};
+  const ip = ipOf(req);
+  if (signupLimiter.blocked(ip)) return tooMany(res);
+  // A field people never see: only bots fill it in.
+  if (b.website) return res.status(400).json({ error: 'Invalid', code: 'invalid' });
+  if (!pow.verify(b.challenge, b.nonce)) return res.status(400).json({ error: 'Security check failed; try again.', code: 'challenge_failed' });
+
+  const kind = b.kind === 'provider' ? 'provider' : b.kind === 'client' ? 'client' : null;
+  const email = A.normEmail(b.email);
+  const first = typeof b.first_name === 'string' ? b.first_name.trim().slice(0, 80) : '';
+  const last = typeof b.last_name === 'string' ? b.last_name.trim().slice(0, 80) : '';
+  const password = String(b.password || '');
+  if (!kind || !first || !last) return res.status(400).json({ error: 'Name required', code: 'required' });
+  if (!A.validEmail(email)) return res.status(400).json({ error: 'Invalid email address', code: 'invalid_email' });
+  const pw = passwordProblem(password);
+  if (pw) return res.status(400).json(pw);
+  if (b.accept !== true) return res.status(400).json({ error: 'Please accept the privacy notice', code: 'accept_required' });
+
+  const db = getDb();
+  if (db.prepare('SELECT 1 FROM accounts WHERE email = ?').get(email)) {
+    return res.status(409).json({ error: 'An account with this email already exists.', code: 'email_taken' });
+  }
+  let username = A.normUsername(b.username);
+  if (username) {
+    if (!A.validUsername(username)) return res.status(400).json({ error: 'Invalid username', code: 'invalid_username' });
+    if (db.prepare('SELECT 1 FROM accounts WHERE username = ?').get(username)) return res.status(409).json({ error: 'This username is taken.', code: 'taken' });
+  } else {
+    username = A.uniqueUsername(db, email.split('@')[0]);
+  }
+  signupLimiter.fail(ip); // counts every sign-up from this address
+
+  const hash = await A.hashPassword(password);
+  const lang = b.lang === 'en' ? 'en' : 'tr';
+  const profile = { first_name: first, last_name: last };
+  if (kind === 'provider' && typeof b.business_name === 'string' && b.business_name.trim()) profile.business_name = b.business_name.trim().slice(0, 120);
+  const account = db.transaction(() => {
+    const a = A.createAccount(db, { username, kind, profile, email, passwordHash: hash, lang });
+    // The sign-up form shows the notice (and, for providers, the terms): accepting there counts.
+    P.recordConsent(db, a.id, P.versionOf(P.loadSettings(db)), kind, { ip, device: String(req.get('user-agent') || '').slice(0, 200) });
+    audit(db, { actor: a, action: 'signup', clientId: kind === 'client' ? a.id : null, ip });
+    return a;
+  })();
+  A.issueLogin(req, res, account, { platform: b.platform, device: b.device });
+  const mail = await sendCode(db, account, 'verify');
+  res.status(201).json({ ...A.publicAccount(account), email_sent: !!mail.ok });
+});
+
+// ---- email address ---------------------------------------------------------------------
+
+/** Confirm the address with the emailed code. */
+router.post('/email/verify', requireAuth, (req, res) => {
+  const db = getDb();
+  const result = checkCode(db, req.user.id, 'verify', req.body?.code);
+  if (result === 'wrong') return res.status(400).json({ error: 'Wrong code', code: 'wrong_code' });
+  if (result !== 'ok') return res.status(410).json({ error: 'This code has expired. Ask for a new one.', code: 'expired' });
+  db.prepare('UPDATE accounts SET email_verified_at = ? WHERE id = ?').run(nowIso(), req.user.id);
+  audit(db, { actor: req.user, action: 'email_verified', ip: ipOf(req) });
+  res.json(A.publicAccount(db.prepare('SELECT * FROM accounts WHERE id = ?').get(req.user.id)));
+});
+
+router.post('/email/resend', requireAuth, async (req, res) => {
+  const db = getDb();
+  if (req.account.email_verified_at) return res.json({ ok: true, already: true });
+  const r = await sendCode(db, req.account, 'verify');
+  if (r.error) return res.status(r.error === 'send_failed' ? 502 : 429).json({ error: r.error, code: r.error === 'no_email' ? 'invalid_email' : r.error, retry_after: r.retry_after });
+  res.json({ ok: true });
+});
+
+/** Add or change the address (needs the password); it must be confirmed again. */
+router.post('/email', requireAuth, async (req, res) => {
+  const db = getDb();
+  const email = A.normEmail(req.body?.email);
+  if (!A.validEmail(email)) return res.status(400).json({ error: 'Invalid email address', code: 'invalid_email' });
+  if (!(await A.checkPassword(String(req.body?.password || ''), req.account.password_hash))) {
+    return res.status(401).json({ error: 'Current password is wrong', code: 'wrong_password' });
+  }
+  const other = db.prepare('SELECT id FROM accounts WHERE email = ?').get(email);
+  if (other && other.id !== req.user.id) return res.status(409).json({ error: 'An account with this email already exists.', code: 'email_taken' });
+  db.prepare('UPDATE accounts SET email = ?, email_verified_at = NULL WHERE id = ?').run(email, req.user.id);
+  db.prepare("DELETE FROM email_codes WHERE account_id = ? AND purpose = 'verify'").run(req.user.id);
+  audit(db, { actor: req.user, action: 'email_changed', ip: ipOf(req) });
+  const fresh = db.prepare('SELECT * FROM accounts WHERE id = ?').get(req.user.id);
+  const mail = await sendCode(db, fresh, 'verify');
+  res.json({ ...A.publicAccount(fresh), email_sent: !!mail.ok });
+});
+
+// ---- forgotten password ----------------------------------------------------------------
+
+/**
+ * Always answers the same, whether the address exists or not (it mustn't tell
+ * strangers who has an account). Only confirmed addresses get a code.
+ */
+router.post('/reset/request', async (req, res) => {
+  const ip = ipOf(req);
+  if (resetLimiter.blocked(ip)) return tooMany(res);
+  resetLimiter.fail(ip);
+  const db = getDb();
+  const email = A.normEmail(req.body?.email);
+  const account = A.validEmail(email) ? db.prepare("SELECT * FROM accounts WHERE email = ? AND email_verified_at IS NOT NULL AND status IN ('active', 'pending')").get(email) : null;
+  if (account) await sendCode(db, account, 'reset');
+  res.json({ ok: true });
+});
+
+router.post('/reset/complete', async (req, res) => {
+  const ip = ipOf(req);
+  if (resetLimiter.blocked(ip)) return tooMany(res);
+  const db = getDb();
+  const email = A.normEmail(req.body?.email);
+  const password = String(req.body?.password || '');
+  const pw = passwordProblem(password);
+  if (pw) return res.status(400).json(pw);
+  const account = db.prepare("SELECT * FROM accounts WHERE email = ? AND email_verified_at IS NOT NULL AND status IN ('active', 'pending')").get(email);
+  const result = account ? checkCode(db, account.id, 'reset', req.body?.code) : 'none';
+  if (result !== 'ok') {
+    resetLimiter.fail(ip);
+    return res.status(result === 'wrong' || result === 'none' ? 400 : 410).json({ error: 'Wrong or expired code', code: result === 'expired' ? 'expired' : 'wrong_code' });
+  }
+  const hash = await A.hashPassword(password);
+  db.transaction(() => {
+    db.prepare(
+      `UPDATE accounts SET status = 'active', password_hash = ?, activation_code = NULL, activation_expires_at = NULL,
+         activation_attempts = 0, activated_at = COALESCE(activated_at, ?) WHERE id = ?`
+    ).run(hash, nowIso(), account.id);
+    A.revokeAllSessions(db, account.id);
+    audit(db, { actor: account, action: 'password_reset_email', clientId: account.kind === 'client' ? account.id : null, ip });
+  })();
+  hub.disconnect(account.id);
+  const fresh = db.prepare('SELECT * FROM accounts WHERE id = ?').get(account.id);
+  A.issueLogin(req, res, fresh, { platform: req.body?.platform, device: req.body?.device });
+  res.json(A.publicAccount(fresh));
+});
+
+// ---- deleting the account --------------------------------------------------------------
+
+router.post('/delete-account', requireAuth, async (req, res) => {
+  const db = getDb();
+  if (!(await A.checkPassword(String(req.body?.password || ''), req.account.password_hash))) {
+    return res.status(401).json({ error: 'Current password is wrong', code: 'wrong_password' });
+  }
+  if (req.account.is_admin) {
+    const admins = db.prepare("SELECT COUNT(*) AS c FROM accounts WHERE kind = 'provider' AND is_admin = 1 AND status IN ('active', 'pending')").get().c;
+    if (admins <= 1) return res.status(409).json({ error: "The last admin can't delete their account.", code: 'last_admin' });
+  }
+  const { effects } = runServerWrite(
+    req.user,
+    (ctx) => {
+      audit(ctx.db, { actor: req.user, action: 'account_deleted', clientId: req.user.kind === 'client' ? req.user.id : null, ip: ctx.ip });
+      deleteAccount(ctx, req.account);
+    },
+    { ip: ipOf(req) }
+  );
+  fanout(effects);
+  hub.disconnect(req.user.id);
+  A.clearCookie(res);
+  res.json({ ok: true });
 });
 
 module.exports = router;

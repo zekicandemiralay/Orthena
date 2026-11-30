@@ -134,7 +134,7 @@ function Detail({ a, onClose }) {
           <div className="min-w-0">
             <div className="text-xs text-neutral-500">{isProvider ? t('appt.client') : t('appt.provider')}</div>
             <div className="truncate font-semibold">{otherName}</div>
-            {!isProvider && other?.specialty && <div className="truncate text-xs text-neutral-500">{other.specialty}</div>}
+            {!isProvider && other?.profession && <div className="truncate text-xs text-neutral-500">{other.profession}</div>}
           </div>
           {other?.phone && (
             <a href={`tel:${other.phone}`} onClick={(e) => e.stopPropagation()} className="ml-auto rounded-full p-2 text-accent hover:bg-accent-soft" aria-label={t('common.call')}>

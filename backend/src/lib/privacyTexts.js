@@ -1,97 +1,139 @@
-// Default KVKK texts (Turkish first, English for reference). The admin fills in
-// the data controller's details and may replace any text with the venue's own
-// (Settings → Admin → KVKK); {{...}} placeholders are filled from those details.
+// Default KVKK texts (Turkish first, English alongside). The admin fills in the
+// operator's details and may replace any text (Settings → Administration →
+// KVKK); {{controller}} and {{controllerContact}} are filled from those details.
 //
-// These are a careful starting point, NOT legal advice: have them reviewed for
-// your practice (and check whether VERBİS registration applies to you).
+//   notice  the privacy notice (aydınlatma metni) everyone acknowledges
+//   terms   the provider terms businesses accept when they start
+//
+// A careful starting point, NOT legal advice: have them reviewed (and check
+// whether VERBİS registration applies to you).
 
-const DEFAULT_REVISION = 1; // bump when the default texts below change: clients are asked again
+const DEFAULT_REVISION = 1; // bump when the default texts below change: everyone is asked again
 
 const NOTICE_TR = `# Kişisel Verilerin Korunması Hakkında Aydınlatma Metni
 
 **Veri sorumlusu:** {{controller}}
 {{controllerContact}}
 
-6698 sayılı Kişisel Verilerin Korunması Kanunu ("KVKK") uyarınca, Orthena uygulaması aracılığıyla işlenen kişisel verileriniz hakkında sizi bilgilendirmek isteriz.
+Orthena, işletmelerin ve serbest çalışanların (hizmet verenler) müşterileriyle randevularını, notlarını, planlarını ve ödemelerini düzenlediği bir uygulamadır. 6698 sayılı Kişisel Verilerin Korunması Kanunu ("KVKK") uyarınca sizi bilgilendirmek isteriz.
+
+## Kim neden sorumlu?
+- **Hesabınız** (ad, e-posta, kullanıcı adı, giriş kayıtları) için veri sorumlusu yukarıda adı geçen işletmecidir.
+- **Bir hizmet verenin sizinle ilgili tuttuğu kayıtlar** (randevular, notlar, planlar, ödemeler) için veri sorumlusu o hizmet verendir. Orthena bu kayıtları yalnızca hizmet veren adına ve hizmetin sunulması için işler (veri işleyen).
 
 ## İşlenen kişisel veriler
-- **Kimlik:** ad, soyad, doğum tarihi, cinsiyet, T.C. kimlik numarası (isteğe bağlı)
-- **İletişim:** telefon, e-posta, adres (isteğe bağlı), acil durumda ulaşılacak kişi (isteğe bağlı)
-- **Sağlık verileri (özel nitelikli):** randevular, tedavi planları, doktor notları, kan grubu, alerjiler, kronik hastalıklar, kullanılan ilaçlar
-- **Finansal:** ödeme planları ve ödeme kayıtları
+- **Kimlik:** ad, soyad, kullanıcı adı
+- **İletişim:** e-posta, telefon, adres (isteğe bağlı)
+- **Hizmet kayıtları:** randevular, randevu notları, planlar, ödeme planları ve ödeme kayıtları
 - **Görsel:** profil fotoğrafı (isteğe bağlı)
-- **İşlem güvenliği:** kullanıcı adı, giriş kayıtları, kayıtlarınıza erişim ve değişiklik kayıtları, IP adresi
+- **İşlem güvenliği:** şifrenizin özeti (şifrenin kendisi saklanmaz), giriş kayıtları, cihaz bilgisi, IP adresi, kayıtlarınıza kimin eriştiğine ilişkin kayıtlar
 
-## İşleme amaçları
-Randevuların planlanması ve hatırlatılması; muayene, teşhis, tedavi ve bakım hizmetlerinin yürütülmesi; tedavi ve ödeme planlarının takibi; sizinle iletişim; bilgi güvenliğinin sağlanması ve hukuki yükümlülüklerin yerine getirilmesi.
+Orthena sağlık verisi gibi özel nitelikli kişisel veriler için tasarlanmamıştır; hizmet verenlerin bu tür verileri uygulamaya girmemesi gerekir. Hava durumu için konumunuz yalnızca cihazınızda kullanılır, sunucuya gönderilmez.
 
-## Hukuki sebepler
-Kimlik, iletişim, finansal ve işlem güvenliği verileriniz KVKK m.5/2 kapsamında sözleşmenin kurulması ve ifası, hukuki yükümlülük ve meşru menfaat sebeplerine dayanarak işlenir. Sağlık verileriniz KVKK m.6 kapsamında; tıbbi teşhis, tedavi ve bakım hizmetlerinin sır saklama yükümlülüğü altındaki kişilerce yürütülmesi amacıyla ve bu uygulamanın kullanımı için vereceğiniz **açık rızanıza** dayanarak işlenir.
+## İşleme amaçları ve hukuki sebepler
+Hesabınızın açılması ve yönetimi, randevuların planlanması ve hatırlatılması, bildirimlerin iletilmesi, hesabınızla ilgili e-postaların (doğrulama, şifre sıfırlama) gönderilmesi, bilgi güvenliğinin sağlanması ve hukuki yükümlülüklerin yerine getirilmesi. Hukuki sebepler: sözleşmenin kurulması ve ifası (KVKK m.5/2-c), hukuki yükümlülük (m.5/2-ç) ve meşru menfaat (m.5/2-f; örneğin güvenlik kayıtları).
 
 ## Aktarım
-Verileriniz yalnızca tedavinizi yürüten ve sizin onayladığınız doktorlarla paylaşılır. Üçüncü kişilere, yasal zorunluluklar (ör. yetkili kamu kurumlarının talepleri) dışında aktarılmaz. Veriler veri sorumlusunun kendi sunucusunda saklanır; yurt dışına aktarılmaz. Hava durumu için konumunuz yalnızca cihazınızda kullanılır, sunucuya gönderilmez.
+Verileriniz yalnızca bağlı olduğunuz hizmet verenlerle (sizi ilgilendiren kısmı), hizmetin çalışması için gereken hizmet sağlayıcılarla (sunucu barındırma, e-posta gönderimi, bildirim servisleri) veri işleyen sıfatıyla ve yasal zorunluluk hâlinde yetkili kurumlarla paylaşılır. Bir hizmet sağlayıcı yurt dışındaysa aktarım KVKK m.9'a uygun olarak (örneğin standart sözleşme ile) yapılır. Verileriniz satılmaz ve reklam için kullanılmaz.
 
 ## Toplama yöntemi
-Verileriniz bu uygulamaya sizin ve doktorunuzun girdiği bilgilerle elektronik ortamda toplanır.
+Veriler, sizin veya hizmet verenin uygulamaya girdiği bilgilerle elektronik ortamda toplanır.
 
 ## Saklama süresi
-Verileriniz işleme amacının gerektirdiği süre ve sağlık mevzuatında öngörülen saklama süreleri boyunca saklanır; süre sonunda silinir, yok edilir veya anonim hale getirilir.
+Hesabınız açık olduğu sürece saklanır. Hesabınızı uygulamadan silebilirsiniz (Profil → Gizlilik → Hesabımı sil): profiliniz ve giriş bilgileriniz silinir. Hizmet verenlerin sizinle ilgili tuttuğu kayıtlar, onların kendi yükümlülükleri çerçevesinde onlar tarafından saklanır. Güvenlik kayıtları en fazla iki yıl tutulur.
 
 ## Haklarınız (KVKK m.11)
-Kişisel verilerinizin işlenip işlenmediğini öğrenme, bilgi talep etme, işlenme amacını öğrenme, aktarıldığı kişileri bilme, eksik veya yanlış işlenmişse düzeltilmesini, KVKK m.7 çerçevesinde silinmesini isteme, itiraz etme ve zarara uğramanız halinde zararın giderilmesini talep etme haklarına sahipsiniz. Uygulamadaki **Profil → Gizlilik** bölümünden verilerinizi indirebilir, kayıtlarınıza kimin eriştiğini görebilir, açık rızanızı geri alabilir ve silme talebinde bulunabilirsiniz. Diğer başvurularınızı veri sorumlusuna yukarıdaki iletişim bilgileriyle iletebilirsiniz.`;
+Kişisel verilerinizin işlenip işlenmediğini öğrenme, bilgi talep etme, amacını ve amacına uygun kullanılıp kullanılmadığını öğrenme, aktarıldığı üçüncü kişileri bilme, eksik veya yanlış işlenmişse düzeltilmesini, silinmesini veya yok edilmesini isteme, bu işlemlerin aktarılan kişilere bildirilmesini isteme, otomatik analiz sonucu aleyhinize bir sonuca itiraz etme ve kanuna aykırı işleme nedeniyle zarara uğramanız hâlinde zararın giderilmesini talep etme haklarına sahipsiniz.
 
-const CONSENT_TR = `# Açık Rıza Metni
+Uygulamada: Profil → Gizlilik bölümünden verilerinizi indirebilir, kayıtlarınıza kimin eriştiğini görebilir ve hesabınızı silebilirsiniz. Bir hizmet verenin tuttuğu kayıtlarla ilgili taleplerinizi o hizmet verene, hesabınızla ilgili diğer taleplerinizi yukarıdaki iletişim bilgilerine iletebilirsiniz.
+`;
 
-Aydınlatma Metni'ni okudum ve anladım. {{controller}} tarafından, Orthena uygulaması aracılığıyla; randevularımın, tedavi planlarımın, doktor notlarımın ve uygulamaya girdiğim sağlık bilgilerimin (kan grubu, alerjiler, kronik hastalıklar, ilaçlar) ve profil fotoğrafımın, Aydınlatma Metni'nde belirtilen amaçlarla işlenmesine ve tedavimi yürüten doktorlarla paylaşılmasına **açık rıza veriyorum**.
-
-Bu uygulamanın kullanımı isteğe bağlıdır: rıza vermemem tedavimi etkilemez, randevularımı klinik aracılığıyla almaya devam edebilirim. Rızamı dilediğim zaman **Profil → Gizlilik** bölümünden geri alabilirim; geri alma, önceki işlemlerin hukuka uygunluğunu etkilemez.`;
-
-const NOTICE_EN = `# Privacy Notice (KVKK)
+const NOTICE_EN = `# Privacy Notice
 
 **Data controller:** {{controller}}
 {{controllerContact}}
 
-Under Turkish Personal Data Protection Law No. 6698 ("KVKK"), we inform you about the personal data processed through the Orthena app.
+Orthena is an app in which businesses and freelancers (providers) organise appointments, notes, plans and payments with their clients. Under the Turkish Personal Data Protection Law No. 6698 ("KVKK") we inform you as follows.
 
-## Data processed
-- **Identity:** name, surname, date of birth, gender, T.C. ID number (optional)
-- **Contact:** phone, e-mail, address (optional), emergency contact (optional)
-- **Health data (special category):** appointments, plans, providers' notes, blood type, allergies, chronic conditions, medications
-- **Financial:** payment plans and payment records
-- **Image:** profile photo (optional)
-- **Security:** username, sign-in records, records of access to and changes of your data, IP address
+## Who is responsible for what
+- **Your account** (name, email, username, sign-in records): the operator named above is the data controller.
+- **Records a provider keeps about you** (appointments, notes, plans, payments): that provider is the data controller. Orthena processes these records only on the provider's behalf, to provide the service (data processor).
 
-## Purposes
-Scheduling and reminding appointments; carrying out examination, diagnosis, plan and care; following plan and payment plans; communicating with you; information security and legal obligations.
+## Personal data processed
+- **Identity:** first and last name, username
+- **Contact:** email, phone, address (optional)
+- **Service records:** appointments, appointment notes, plans, payment plans and payments
+- **Visual:** profile photo (optional)
+- **Security:** a hash of your password (never the password itself), sign-in records, device information, IP address, records of who accessed your data
 
-## Legal grounds
-Identity, contact, financial and security data are processed under KVKK art. 5/2 (performance of a contract, legal obligation, legitimate interest). Health data is processed under KVKK art. 6 for medical diagnosis, plan and care by persons bound by confidentiality, and based on your **explicit consent** to use this app.
+Orthena is not designed for special categories of personal data such as health data; providers must not enter such data. For the weather, your location is used only on your device and is never sent to the server.
+
+## Purposes and legal grounds
+Creating and running your account, scheduling appointments and reminders, delivering notifications, sending account emails (verification, password reset), keeping the service secure and meeting legal obligations. Legal grounds: entering into and performing a contract (KVKK art. 5/2-c), legal obligations (art. 5/2-ç) and legitimate interest (art. 5/2-f, e.g. security records).
 
 ## Transfers
-Your data is shared only with the providers treating you whom you have approved. It is not transferred to third parties except where required by law. It is stored on the data controller's own server and is not transferred abroad. Your location is used only on your device for the weather and is not sent to the server.
+Your data is shared only with the providers you are connected to (what concerns you), with the service providers needed to run the service (hosting, email delivery, notification services) as data processors, and with authorities where the law requires it. Where a service provider is abroad, the transfer follows KVKK art. 9 (e.g. standard contractual clauses). Your data is never sold or used for advertising.
 
 ## How it is collected
-Electronically, through the information you and your provider enter in this app.
+Electronically, from what you or a provider enter into the app.
 
 ## Retention
-For as long as the purpose requires and the retention periods set by health legislation; afterwards it is deleted, destroyed or anonymised.
+For as long as your account exists. You can delete your account in the app (Profile → Privacy → Delete my account): your profile and sign-in data are deleted. Records a provider keeps about you are kept by that provider under their own obligations. Security records are kept for at most two years.
 
 ## Your rights (KVKK art. 11)
-You may learn whether your data is processed, request information, learn the purpose and the recipients, have incomplete or wrong data corrected, request deletion under art. 7, object, and claim compensation. In the app, **Profile → Privacy** lets you download your data, see who accessed your records, withdraw your consent and request deletion. Send other requests to the data controller using the contact details above.`;
+You may ask whether your data is processed, request information about it and its purpose, learn who it was transferred to, have it corrected, deleted or destroyed, have those steps reported to recipients, object to a result against you from automated analysis, and claim compensation for unlawful processing.
 
-const CONSENT_EN = `# Explicit Consent
+In the app, Profile → Privacy lets you download your data, see who accessed your records and delete your account. Send requests about a provider's records to that provider, and other requests about your account to the contact details above.
+`;
 
-I have read and understood the Privacy Notice. I give my **explicit consent** to {{controller}} processing, through the Orthena app, my appointments, plans, providers' notes, the health information I enter (blood type, allergies, chronic conditions, medications) and my profile photo for the purposes in the Privacy Notice, and sharing them with the providers treating me.
+const TERMS_TR = `# Hizmet Veren Koşulları
 
-Using this app is optional: not consenting does not affect my plan, and I can keep booking appointments through the venue. I can withdraw my consent at any time in **Profile → Privacy**; withdrawal does not affect processing done before it.`;
+Orthena Pro'yu müşterilerinizle randevularınızı, notlarınızı, planlarınızı ve ödemelerinizi düzenlemek için kullanırsınız. Başlamadan önce lütfen okuyun.
 
-const DEFAULTS = { notice_tr: NOTICE_TR, notice_en: NOTICE_EN, consent_tr: CONSENT_TR, consent_en: CONSENT_EN };
+## Müşteri verileri ve KVKK
+- Müşterileriniz hakkında uygulamaya girdiğiniz kayıtlar için **veri sorumlusu sizsiniz**. Müşterilerinizi bilgilendirmek ve yalnızca hizmet için gereken bilgileri girmek sizin sorumluluğunuzdadır.
+- **Orthena'ya sağlık verisi veya başka özel nitelikli kişisel veri girmeyin** (KVKK m.6). Uygulama bu tür veriler için tasarlanmamıştır.
+- {{controller}}, müşteri verilerinizi yalnızca sizin adınıza ve hizmeti sunmak için işler (veri işleyen); başka amaçla kullanmaz, satmaz, reklam için kullanmaz. Veriler şifreli bağlantıyla iletilir, yedekler şifrelenir ve kayıtlara kimin eriştiği kayıt altına alınır. Hizmetin çalışması için gereken alt hizmet sağlayıcılar (sunucu barındırma, e-posta, bildirim servisleri) kullanılabilir.
 
-function fill(text, controller) {
-  const c = controller || {};
-  const name = c.name?.trim() || 'Klinik / Venue';
-  const contact = [c.address, c.phone, c.email, c.kep ? `KEP: ${c.kep}` : ''].filter((x) => x && String(x).trim()).join(' · ');
-  return text.replace(/\{\{controller\}\}/g, name).replace(/\{\{controllerContact\}\}/g, contact);
+## Kullanım kuralları
+Orthena'yı istenmeyen mesaj göndermek, başkaları adına hesap açmak veya hukuka aykırı amaçlarla kullanamazsınız. Kötüye kullanılan hesaplar kapatılabilir.
+
+## Hizmet
+Hizmet olduğu gibi sunulur; geliştirilebilir, değiştirilebilir veya sona erdirilebilir. Koşullar değişirse uygulama sizden yeni hâlini onaylamanızı ister.
+
+## Hesabın silinmesi
+Hesabınızı uygulamadan silebilirsiniz (Ayarlar → Gizlilik). İşletmenize ait tüm kayıtlar (konumlar, randevular, notlar, planlar, ödemeler) silinir; müşterilerinizin kendi hesapları açık kalır.
+
+İletişim: {{controllerContact}}
+`;
+
+const TERMS_EN = `# Provider Terms
+
+You use Orthena Pro to organise appointments, notes, plans and payments with your clients. Please read this before you start.
+
+## Client data and KVKK
+- **You are the data controller** for the records you enter about your clients. Informing your clients and entering only what the service needs is your responsibility.
+- **Do not enter health data or any other special category of personal data** (KVKK art. 6). The app is not designed for such data.
+- {{controller}} processes your clients' data only on your behalf and only to provide the service (data processor): never for other purposes, never sold, never used for advertising. Data travels over encrypted connections, backups are encrypted, and access to records is logged. Sub-processors needed to run the service (hosting, email, notification services) may be used.
+
+## Acceptable use
+You may not use Orthena for spam, to create accounts in other people's names, or for anything unlawful. Accounts that are misused may be closed.
+
+## The service
+The service is provided as is and may be improved, changed or discontinued. If these terms change, the app asks you to accept the new version.
+
+## Deleting your account
+You can delete your account in the app (Settings → Privacy). All records of your business (locations, appointments, notes, plans, payments) are deleted; your clients' own accounts stay open.
+
+Contact: {{controllerContact}}
+`;
+
+const DEFAULTS = { notice_tr: NOTICE_TR, notice_en: NOTICE_EN, terms_tr: TERMS_TR, terms_en: TERMS_EN };
+
+/** Fills {{controller}} / {{controllerContact}} from the admin's details. */
+function fill(text, c = {}) {
+  const contact = [c.address, c.phone, c.email, c.kep && `KEP: ${c.kep}`].filter(Boolean).join(' · ');
+  return text.replace(/\{\{controller\}\}/g, c.name || 'Orthena').replace(/\{\{controllerContact\}\}/g, contact);
 }
 
 module.exports = { DEFAULT_REVISION, DEFAULTS, fill };

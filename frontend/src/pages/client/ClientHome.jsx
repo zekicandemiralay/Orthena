@@ -270,7 +270,7 @@ export default function ClientHome() {
                     <Avatar name={d.name} photo={d.profile?.photo} size={44} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold">{d.name}</p>
-                      <p className="truncate text-sm text-neutral-500">{[d.profile?.specialty, d.venue?.name].filter(Boolean).join(' · ') || '—'}</p>
+                      <p className="truncate text-sm text-neutral-500">{[d.profile?.profession, d.venue?.name].filter(Boolean).join(' · ') || '—'}</p>
                     </div>
                     {(d.venue?.phone || d.profile?.phone) && (
                       <a href={`tel:${d.venue?.phone || d.profile?.phone}`} className="rounded-full p-2.5 text-accent hover:bg-accent-soft" aria-label={t('common.call')}>

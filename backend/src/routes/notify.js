@@ -2,6 +2,7 @@
 // background notification feed.
 
 const express = require('express');
+const { enabledFor } = require('../lib/push');
 const { getDb } = require('../db');
 const { requireAuth } = require('../middleware/auth');
 const hub = require('../lib/hub');
@@ -55,6 +56,28 @@ router.post('/push/unsubscribe', requireAuth, (req, res) => {
   const endpoint = req.body?.endpoint;
   if (typeof endpoint === 'string') getDb().prepare('DELETE FROM push_subscriptions WHERE endpoint = ? AND account_id = ?').run(endpoint, req.user.id);
   res.json({ ok: true });
+});
+
+// ---- native push (iPhone: APNs, Android: FCM) ------------------------------------------------
+
+/**
+ * The phone app registers its push token. `delivered` says whether this
+ * server can actually push to that platform (keys configured); the Android
+ * app keeps its background check running when it can't.
+ */
+router.post('/push-token', requireAuth, (req, res) => {
+  const token = typeof req.body?.token === 'string' ? req.body.token.trim() : '';
+  const platform = ['ios', 'android'].includes(req.body?.platform) ? req.body.platform : null;
+  const app = ['client', 'pro'].includes(req.body?.app) ? req.body.app : null;
+  if (!token || token.length > 4096 || !platform || !app) return res.status(400).json({ error: 'Invalid push token', code: 'invalid' });
+  getDb()
+    .prepare(
+      `INSERT INTO push_tokens (token, account_id, session_id, platform, app, created_at) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(token) DO UPDATE SET account_id = excluded.account_id, session_id = excluded.session_id,
+         platform = excluded.platform, app = excluded.app`
+    )
+    .run(token, req.user.id, req.session.id, platform, app, A.now());
+  res.json({ ok: true, delivered: enabledFor(platform) });
 });
 
 // ---- Android background check -------------------------------------------------------------

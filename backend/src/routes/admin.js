@@ -57,7 +57,7 @@ router.post('/providers', (req, res) => {
         kind: 'provider',
         createdBy: req.user.id,
         isAdmin: !!req.body?.is_admin,
-        profile: { title: str(req.body?.title, 40), first_name: str(req.body?.first_name, 80), last_name: str(req.body?.last_name, 80) },
+        profile: { first_name: str(req.body?.first_name, 80), last_name: str(req.body?.last_name, 80), business_name: str(req.body?.business_name, 120) },
       });
       audit(ctx.db, { actor: req.user, action: 'provider_created', target: `account:${a.id}`, details: { is_admin: !!req.body?.is_admin }, ip: ctx.ip });
       return a;
@@ -120,7 +120,7 @@ function describeClient(db, a, version) {
     .all(a.id)
     .map((l) => providerName(db, l.provider_id));
   const lastSeen = db.prepare('SELECT MAX(last_seen_at) AS m FROM sessions WHERE account_id = ?').get(a.id).m;
-  const consent = P.statusOf(db, a.id, version);
+  const consent = P.statusOf(db, a.id, version, 'client');
   return {
     id: a.id,
     username: a.username,
@@ -131,7 +131,9 @@ function describeClient(db, a, version) {
     created_by: a.created_by ? providerName(db, a.created_by) : null,
     last_seen_at: lastSeen ? new Date(lastSeen * 1000).toISOString() : null,
     providers,
-    consent: { current: consent.current, given_at: consent.given_at, withdrawn_at: consent.withdrawn_at },
+    consent: { current: consent.current, given_at: consent.given_at },
+    email: a.email || null,
+    email_verified: !!a.email_verified_at,
     activation: A.activationInfo(a),
   };
 }

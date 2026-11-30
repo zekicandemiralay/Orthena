@@ -36,16 +36,17 @@ function requireAdmin(req, res, next) {
 }
 
 /**
- * KVKK: a client's records are only served once they have consented to the
- * current version of the texts (the app then shows the consent screen).
+ * KVKK: records are only served once the account has acknowledged the current
+ * privacy notice (and, providers, the provider terms). The app then shows the
+ * screen with the texts.
  */
 function requireConsent(req, res, next) {
-  if (req.user?.kind !== 'client') return next();
+  if (!req.user) return next();
   // Required lazily: lib/privacy needs the database module to be initialised.
   const { getDb } = require('../db');
   const P = require('../lib/privacy');
   const db = getDb();
-  const status = P.statusOf(db, req.user.id, P.versionOf(P.loadSettings(db)));
+  const status = P.statusOf(db, req.user.id, P.versionOf(P.loadSettings(db)), req.user.kind);
   if (!status.current) return res.status(403).json({ error: 'Consent required', code: 'consent_required' });
   next();
 }

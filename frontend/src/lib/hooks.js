@@ -101,6 +101,39 @@ export function useClient(clientId) {
   );
 }
 
+/**
+ * The provider's own appointment titles, most used first (recent use breaks
+ * ties), for one-tap picking in the booking form. Every business builds its
+ * own list just by using the app: there are no preset types.
+ */
+export function useRecentTitles(providerId, limit = 8) {
+  return useLiveQuery(
+    async () => {
+      if (!providerId) return [];
+      const list = await db.appointments.where('provider_id').equals(providerId).toArray();
+      const seen = new Map(); // lower-case title -> { title, count, last }
+      for (const a of list) {
+        const title = (a.title || '').trim();
+        if (!live(a) || !title) continue;
+        const key = title.toLocaleLowerCase('tr');
+        const e = seen.get(key) || { title, count: 0, last: '' };
+        e.count += 1;
+        if ((a.start || '') > e.last) {
+          e.last = a.start || '';
+          e.title = title; // the latest spelling
+        }
+        seen.set(key, e);
+      }
+      return [...seen.values()]
+        .sort((x, y) => y.count - x.count || y.last.localeCompare(x.last))
+        .slice(0, limit)
+        .map((e) => e.title);
+    },
+    [providerId, limit],
+    EMPTY
+  );
+}
+
 export function useVenues(providerId) {
   return useLiveQuery(
     async () => {

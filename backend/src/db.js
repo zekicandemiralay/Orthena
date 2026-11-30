@@ -26,8 +26,9 @@ function closeDb() {
   seqCounter = null;
 }
 
-// Accounts are this app's own (providers and clients) — deliberately NOT the
-// shared Quarc login: a client must never be able to open another Quarc app.
+// Accounts: providers (businesses, the Orthena Pro app) and clients (the
+// Orthena app). Anyone can sign up with an email address; a provider can also
+// create an account for a client, who then signs in with a 6-digit code.
 const BASE_SCHEMA = `
   CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 
@@ -36,8 +37,12 @@ const BASE_SCHEMA = `
     username TEXT NOT NULL UNIQUE,          -- always lower case
     kind TEXT NOT NULL CHECK (kind IN ('provider', 'client')),
     is_admin INTEGER NOT NULL DEFAULT 0,
-    status TEXT NOT NULL DEFAULT 'pending', -- pending (no password yet) | active | disabled
+    status TEXT NOT NULL DEFAULT 'pending', -- pending (no password yet) | active | disabled | deleted
     password_hash TEXT,
+    email TEXT,                             -- lower case; sign-in and password reset
+    email_verified_at TEXT,
+    join_token TEXT,                        -- providers: their shareable link / QR for clients
+    deleted_at TEXT,
     activation_code TEXT,                   -- 6 digits, only while pending
     activation_expires_at INTEGER,
     activation_attempts INTEGER NOT NULL DEFAULT 0,
@@ -48,6 +53,39 @@ const BASE_SCHEMA = `
     created_at TEXT NOT NULL,
     activated_at TEXT
   );
+
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_accounts_email ON accounts(email) WHERE email IS NOT NULL;
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_accounts_join ON accounts(join_token) WHERE join_token IS NOT NULL;
+
+  -- 6-digit codes sent by email: verifying the address, resetting a password.
+  CREATE TABLE IF NOT EXISTS email_codes (
+    account_id TEXT NOT NULL,
+    purpose TEXT NOT NULL,           -- verify | reset
+    code_hash TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    sent_at INTEGER NOT NULL,
+    PRIMARY KEY (account_id, purpose)
+  );
+  -- How many emails each account was sent per day (a cap against abuse).
+  CREATE TABLE IF NOT EXISTS email_log (
+    account_id TEXT NOT NULL,
+    day TEXT NOT NULL,
+    count INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (account_id, day)
+  );
+
+  -- Native push: Apple (APNs) for the iPhone apps, Firebase (FCM) for Android.
+  CREATE TABLE IF NOT EXISTS push_tokens (
+    token TEXT PRIMARY KEY,
+    account_id TEXT NOT NULL,
+    session_id TEXT,
+    platform TEXT NOT NULL,          -- ios | android
+    app TEXT NOT NULL,               -- client | pro (which app: the iPhone push topic)
+    created_at INTEGER NOT NULL,
+    last_ok_at INTEGER
+  );
+  CREATE INDEX IF NOT EXISTS idx_push_tokens_account ON push_tokens(account_id);
 
   CREATE TABLE IF NOT EXISTS sessions (
     id TEXT PRIMARY KEY,
@@ -83,12 +121,13 @@ const BASE_SCHEMA = `
   -- Small server-wide settings (JSON values): the KVKK data-controller details and texts.
   CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 
-  -- KVKK: proof that a client was informed (notice) and gave explicit consent
-  -- (health), for which version of the texts, and when it was withdrawn.
+  -- KVKK: proof that the privacy notice was shown and acknowledged (notice),
+  -- and that a provider accepted the provider terms (terms), and for which
+  -- version of the texts.
   CREATE TABLE IF NOT EXISTS consents (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     account_id TEXT NOT NULL,
-    kind TEXT NOT NULL,              -- notice | health
+    kind TEXT NOT NULL,              -- notice | terms
     version INTEGER NOT NULL,
     given_at TEXT NOT NULL,
     withdrawn_at TEXT,

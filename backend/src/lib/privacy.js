@@ -1,11 +1,18 @@
-// KVKK: the data controller's details, the notice/consent texts (defaults or
-// the venue's own), their version, and each client's consent record.
+// KVKK: the operator's details, the privacy notice and the provider terms
+// (defaults or the admin's own), their version, and who acknowledged which
+// version when.
+//
+//   everyone   acknowledges the privacy notice      (consents.kind = 'notice')
+//   providers  also accept the provider terms        (consents.kind = 'terms')
+//
+// No explicit consent (açık rıza) is asked: Orthena processes no special
+// categories of data, and everything it does is needed to provide the service.
 
 const { nowIso } = require('../db');
 const { DEFAULT_REVISION, DEFAULTS, fill } = require('./privacyTexts');
 
 const KEY = 'privacy';
-const TEXT_KEYS = ['notice_tr', 'notice_en', 'consent_tr', 'consent_en'];
+const TEXT_KEYS = ['notice_tr', 'notice_en', 'terms_tr', 'terms_en'];
 const CONTROLLER_KEYS = ['name', 'address', 'phone', 'email', 'kep'];
 
 function loadSettings(db) {
@@ -24,10 +31,10 @@ function loadSettings(db) {
   };
 }
 
-/** The version clients consent to: changes when the defaults or the venue's texts/details change. */
+/** The version people acknowledge: changes when the defaults or the admin's texts/details change. */
 const versionOf = (s) => DEFAULT_REVISION * 1000 + s.revision;
 
-/** Saves the admin's changes; a real change makes a new version (clients are asked again). */
+/** Saves the admin's changes; a real change makes a new version (everyone is asked again). */
 function saveSettings(db, patch) {
   const cur = loadSettings(db);
   const next = { ...cur, controller: { ...cur.controller } };
@@ -41,43 +48,33 @@ function saveSettings(db, patch) {
   return next;
 }
 
-/** The texts as clients see them (placeholders filled), in both languages. */
+/** The texts as people see them (placeholders filled), in both languages. */
 function textsOf(s) {
   const t = (k) => fill(s[k] || DEFAULTS[k], s.controller);
   return {
     version: versionOf(s),
     controller: s.controller,
     notice: { tr: t('notice_tr'), en: t('notice_en') },
-    consent: { tr: t('consent_tr'), en: t('consent_en') },
+    terms: { tr: t('terms_tr'), en: t('terms_en') },
     custom: Object.fromEntries(TEXT_KEYS.map((k) => [k, !!s[k]])),
   };
 }
 
-/** A client's consent state against the current version. */
-function statusOf(db, accountId, version) {
-  const last = (kind) =>
-    db.prepare('SELECT * FROM consents WHERE account_id = ? AND kind = ? ORDER BY id DESC LIMIT 1').get(accountId, kind);
-  const notice = last('notice');
-  const health = last('health');
-  const current = !!(notice && health && !health.withdrawn_at && notice.version === version && health.version === version);
-  return {
-    current,
-    version,
-    given_at: health && !health.withdrawn_at ? health.given_at : null,
-    given_version: health && !health.withdrawn_at ? health.version : null,
-    withdrawn_at: health?.withdrawn_at || null,
-  };
+const kindsFor = (accountKind) => (accountKind === 'provider' ? ['notice', 'terms'] : ['notice']);
+
+/** An account's state against the current version. */
+function statusOf(db, accountId, version, accountKind) {
+  const last = (kind) => db.prepare('SELECT * FROM consents WHERE account_id = ? AND kind = ? ORDER BY id DESC LIMIT 1').get(accountId, kind);
+  const rows = kindsFor(accountKind).map(last);
+  const current = rows.every((r) => r && r.version === version);
+  const notice = rows[0];
+  return { current, version, given_at: notice ? notice.given_at : null, given_version: notice ? notice.version : null };
 }
 
-function recordConsent(db, accountId, version, { ip, device }) {
+function recordConsent(db, accountId, version, accountKind, { ip, device }) {
   const at = nowIso();
   const stmt = db.prepare('INSERT INTO consents (account_id, kind, version, given_at, ip, device) VALUES (?, ?, ?, ?, ?, ?)');
-  stmt.run(accountId, 'notice', version, at, ip, device);
-  stmt.run(accountId, 'health', version, at, ip, device);
+  for (const kind of kindsFor(accountKind)) stmt.run(accountId, kind, version, at, ip, device);
 }
 
-function withdrawConsent(db, accountId) {
-  return db.prepare("UPDATE consents SET withdrawn_at = ? WHERE account_id = ? AND kind = 'health' AND withdrawn_at IS NULL").run(nowIso(), accountId).changes;
-}
-
-module.exports = { loadSettings, saveSettings, textsOf, statusOf, recordConsent, withdrawConsent, versionOf };
+module.exports = { loadSettings, saveSettings, textsOf, statusOf, recordConsent, versionOf };

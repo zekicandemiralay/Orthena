@@ -1,32 +1,13 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { format } from 'date-fns';
 import Icon from './Icons';
-import { Avatar, Button, Input, Select, Textarea, DateInput } from './ui';
+import { Avatar, Button, Input, Textarea } from './ui';
 import { photoFromFile } from '../lib/image';
-import { isEmail, isValidTckn } from '../lib/people';
+import { isEmail } from '../lib/people';
 import { toast } from '../store/uiStore';
 
-export const CLIENT_FIELDS = [
-  'first_name',
-  'last_name',
-  'birth_date',
-  'gender',
-  'national_id',
-  'phone',
-  'email',
-  'address',
-  'city',
-  'blood_type',
-  'allergies',
-  'conditions',
-  'medications',
-  'emergency_name',
-  'emergency_phone',
-  'photo',
-];
-
-const BLOOD = ['', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', '0+', '0-'];
+// Only what booking needs: no ID number, birth date or anything sensitive.
+export const CLIENT_FIELDS = ['first_name', 'last_name', 'phone', 'email', 'address', 'city', 'photo'];
 
 /** Round photo with a "change" button. */
 export function PhotoPicker({ name, photo, onChange, size = 96, recommend }) {
@@ -94,16 +75,13 @@ export default function ProfileForm({ profile, onSave, saveLabel, busy, requireB
   const [tried, setTried] = useState(false);
   const set = (k) => (e) => setV((s) => ({ ...s, [k]: e?.target ? e.target.value : e }));
 
-  const today = format(new Date(), 'yyyy-MM-dd');
   const errors = {
     first_name: requireBasics && !v.first_name.trim() ? t('profile.required') : '',
     last_name: requireBasics && !v.last_name.trim() ? t('profile.required') : '',
-    birth_date: requireBasics && !v.birth_date ? t('profile.required') : v.birth_date && (v.birth_date > today || v.birth_date < '1900-01-01') ? t('profile.badDate') : '',
-    national_id: v.national_id && !isValidTckn(v.national_id) ? t('profile.badTckn') : '',
     email: v.email && !isEmail(v.email) ? t('profile.badEmail') : '',
   };
   const invalid = Object.values(errors).some(Boolean);
-  const err = (k) => (tried || (k !== 'first_name' && k !== 'last_name' && k !== 'birth_date') ? errors[k] : '');
+  const err = (k) => (tried || (k !== 'first_name' && k !== 'last_name') ? errors[k] : '');
 
   function submit(e) {
     e.preventDefault();
@@ -125,48 +103,13 @@ export default function ProfileForm({ profile, onSave, saveLabel, busy, requireB
       <Group title={t('profile.personal')} icon="user">
         <Input label={t('profile.firstName')} value={v.first_name} onChange={set('first_name')} autoComplete="given-name" error={err('first_name')} />
         <Input label={t('profile.lastName')} value={v.last_name} onChange={set('last_name')} autoComplete="family-name" error={err('last_name')} />
-        <DateInput label={t('profile.birthDate')} max={today} value={v.birth_date} onChange={set('birth_date')} error={err('birth_date')} />
-        <Select label={t('profile.gender')} optional value={v.gender} onChange={set('gender')}>
-          <option value="">{t('profile.genders.none')}</option>
-          <option value="female">{t('profile.genders.female')}</option>
-          <option value="male">{t('profile.genders.male')}</option>
-          <option value="other">{t('profile.genders.other')}</option>
-        </Select>
       </Group>
 
       <Group title={t('profile.contact')} icon="phone">
-        <Input
-          label={t('profile.nationalId')}
-          optional
-          inputMode="numeric"
-          maxLength={11}
-          value={v.national_id}
-          onChange={(e) => setV((s) => ({ ...s, national_id: e.target.value.replace(/\D/g, '').slice(0, 11) }))}
-          error={err('national_id')}
-          hint={t('profile.nationalIdHint')}
-        />
         <Input label={t('profile.phone')} optional type="tel" value={v.phone} onChange={set('phone')} autoComplete="tel" placeholder="+90 5xx xxx xx xx" />
         <Input label={t('profile.email')} optional type="email" value={v.email} onChange={set('email')} autoComplete="email" error={err('email')} />
         <Input label={t('profile.city')} optional value={v.city} onChange={set('city')} autoComplete="address-level2" />
         <Textarea label={t('profile.address')} optional className="sm:col-span-2" rows={2} value={v.address} onChange={set('address')} autoComplete="street-address" />
-      </Group>
-
-      <Group title={t('profile.health')} icon="heart" hint={t('profile.healthHint')}>
-        <Select label={t('profile.bloodType')} optional value={v.blood_type} onChange={set('blood_type')}>
-          {BLOOD.map((b) => (
-            <option key={b} value={b}>
-              {b || t('profile.unknown')}
-            </option>
-          ))}
-        </Select>
-        <Textarea label={t('profile.allergies')} optional rows={2} value={v.allergies} onChange={set('allergies')} placeholder={t('profile.allergiesPh')} />
-        <Textarea label={t('profile.conditions')} optional rows={2} value={v.conditions} onChange={set('conditions')} placeholder={t('profile.conditionsPh')} />
-        <Textarea label={t('profile.medications')} optional rows={2} value={v.medications} onChange={set('medications')} placeholder={t('profile.medicationsPh')} />
-      </Group>
-
-      <Group title={t('profile.emergency')} icon="alert">
-        <Input label={t('profile.emergencyName')} optional value={v.emergency_name} onChange={set('emergency_name')} />
-        <Input label={t('profile.emergencyPhone')} optional type="tel" value={v.emergency_phone} onChange={set('emergency_phone')} />
       </Group>
 
       <Button type="submit" size="lg" busy={busy} className="sm:self-end sm:px-8">

@@ -81,7 +81,7 @@ function ClientSetup() {
             <div className="min-w-0">
               <p className="text-xs font-medium uppercase tracking-wide text-neutral-500">{t('setup.createdBy')}</p>
               <p className="truncate text-lg font-semibold">{creator.name}</p>
-              {creator.profile?.specialty && <p className="truncate text-sm text-neutral-500">{creator.profile.specialty}</p>}
+              {creator.profile?.profession && <p className="truncate text-sm text-neutral-500">{creator.profile.profession}</p>}
             </div>
           </div>
           <PickerField
@@ -109,22 +109,14 @@ function ClientSetup() {
   );
 }
 
-const TITLES = ['Dr.', 'Dt.', 'Uzm. Dr.', 'Op. Dr.', 'Doç. Dr.', 'Prof. Dr.', ''];
-
 export function ProviderProfileFields({ v, set }) {
   const { t } = useTranslation();
   return (
     <div className="grid gap-3.5 sm:grid-cols-2">
-      <Select label={t('profile.title')} value={v.title} onChange={set('title')}>
-        {TITLES.map((x) => (
-          <option key={x} value={x}>
-            {x || t('profile.noTitle')}
-          </option>
-        ))}
-      </Select>
-      <Input label={t('profile.specialty')} optional value={v.specialty} onChange={set('specialty')} placeholder={t('profile.specialtyPh')} />
-      <Input label={t('profile.firstName')} value={v.first_name} onChange={set('first_name')} />
-      <Input label={t('profile.lastName')} value={v.last_name} onChange={set('last_name')} />
+      <Input label={t('profile.firstName')} value={v.first_name} onChange={set('first_name')} autoComplete="given-name" />
+      <Input label={t('profile.lastName')} value={v.last_name} onChange={set('last_name')} autoComplete="family-name" />
+      <Input label={t('profile.businessName')} optional value={v.business_name} onChange={set('business_name')} placeholder={t('profile.businessNamePh')} />
+      <Input label={t('profile.profession')} optional value={v.profession} onChange={set('profession')} placeholder={t('profile.professionPh')} />
       <Input label={t('profile.phone')} optional type="tel" value={v.phone} onChange={set('phone')} />
       <Input label={t('profile.email')} optional type="email" value={v.email} onChange={set('email')} />
       <Select label={t('profile.currency')} value={v.currency} onChange={set('currency')} hint={t('profile.currencyHint')}>
@@ -154,10 +146,10 @@ function ProviderSetup() {
 
 function ProviderSetupForm({ profile, hasVenues, onDone, me, t }) {
   const [v, setV] = useState({
-    title: profile.title ?? 'Dr.',
     first_name: profile.first_name || '',
     last_name: profile.last_name || '',
-    specialty: profile.specialty || '',
+    business_name: profile.business_name || '',
+    profession: profile.profession || '',
     phone: profile.phone || '',
     email: profile.email || '',
     currency: profile.currency || 'TRY',
@@ -179,7 +171,7 @@ function ProviderSetupForm({ profile, hasVenues, onDone, me, t }) {
     onDone();
   }
 
-  const name = [v.title, v.first_name, v.last_name].filter(Boolean).join(' ');
+  const name = [v.first_name, v.last_name].filter(Boolean).join(' ');
   return (
     <Frame title={t('setup.welcomeProvider')} intro={t('setup.providerIntro')}>
       <form onSubmit={save} className="flex flex-col gap-5">

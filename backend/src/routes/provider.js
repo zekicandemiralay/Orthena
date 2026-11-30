@@ -1,8 +1,8 @@
 // Provider actions that need the server's say-so (they can't be queued offline):
-// creating client accounts, activation codes, and client link requests.
+// creating client accounts, sign-in codes, link requests, and the provider's
+// join link / QR that clients open to connect.
 
 const express = require('express');
-const crypto = require('crypto');
 const { getDb, nextSeq, nowIso } = require('../db');
 const A = require('../lib/accounts');
 const { runServerWrite, outRow } = require('../sync/engine');
@@ -12,8 +12,18 @@ const { fanout } = require('../lib/fanout');
 const { providerName } = require('../lib/names');
 const hub = require('../lib/hub');
 const { audit, ipOf } = require('../lib/audit');
+const { insertLink } = require('../lib/links');
 
 const router = express.Router();
+
+/** Self-signed-up providers confirm their email before they can add anyone. */
+function trusted(req, res) {
+  if (A.isTrusted(req.account)) return true;
+  res.status(403).json({ error: 'Confirm your email address first.', code: 'verify_email' });
+  return false;
+}
+
+const CLIENTS_PER_DAY = () => Number(process.env.CLIENTS_PER_DAY || 100);
 
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
@@ -24,19 +34,12 @@ router.get('/username', (req, res) => {
   res.json({ username, valid, available: valid && !taken });
 });
 
-function insertLink(db, { providerId, clientId, status, username, activated, createdByProvider, venueId }) {
-  const id = `l${crypto.randomUUID().replace(/-/g, '')}`;
-  const t = nowIso();
-  db.prepare(
-    `INSERT INTO links (id, seq, fts, is_deleted, created_at, provider_id, client_id, status, client_username,
-       client_activated, created_by_provider, requested_at, responded_at, venue_id, provider_archived)
-     VALUES (?, ?, '{}', 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`
-  ).run(id, nextSeq(), t, providerId, clientId, status, username, activated ? 1 : 0, createdByProvider ? 1 : 0, t, status === 'active' ? t : '', venueId);
-  return db.prepare('SELECT * FROM links WHERE id = ?').get(id);
-}
-
 /** Create a client account; it starts waiting for its first sign-in. */
 router.post('/clients', (req, res) => {
+  if (!trusted(req, res)) return;
+  const dayAgo = new Date(Date.now() - 86400000).toISOString();
+  const today = getDb().prepare('SELECT COUNT(*) AS c FROM accounts WHERE created_by = ? AND created_at > ?').get(req.user.id, dayAgo).c;
+  if (today >= CLIENTS_PER_DAY()) return res.status(429).json({ error: 'Daily limit of new clients reached.', code: 'daily_limit' });
   const username = A.normUsername(req.body?.username);
   if (!A.validUsername(username)) {
     return res.status(400).json({ error: 'Usernames are 3–32 characters: a–z, 0–9, dot, dash or underscore.', code: 'invalid_username' });
@@ -128,6 +131,7 @@ router.post('/clients/:id/activation', (req, res) => {
 
 /** Ask an existing client (by username) to join this provider's list; they approve in their app. */
 router.post('/links', (req, res) => {
+  if (!trusted(req, res)) return;
   const username = A.normUsername(req.body?.username);
   const db = getDb();
   const client = db.prepare("SELECT * FROM accounts WHERE username = ? AND kind = 'client'").get(username);
@@ -182,6 +186,24 @@ router.delete('/links/:id', (req, res) => {
   });
   fanout(effects);
   res.json({ ok: true });
+});
+
+// ---- join link / QR ----------------------------------------------------------------------
+
+/** The provider's link and QR code; clients who open it are connected. */
+router.get('/join-link', (req, res) => {
+  if (!trusted(req, res)) return;
+  const token = A.joinTokenOf(getDb(), req.user.id);
+  res.json({ token, url: A.joinUrl(token) });
+});
+
+/** A new link: the old one (and printed QR codes) stop working. */
+router.post('/join-link', (req, res) => {
+  if (!trusted(req, res)) return;
+  const db = getDb();
+  const token = A.renewJoinToken(db, req.user.id);
+  audit(db, { actor: req.user, action: 'join_link_renewed', ip: ipOf(req) });
+  res.json({ token, url: A.joinUrl(token) });
 });
 
 module.exports = router;

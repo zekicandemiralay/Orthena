@@ -6,7 +6,6 @@ import { Avatar, Badge, Button, Card, EmptyState, Segmented } from '../../compon
 import Icon from '../../components/Icons';
 import AddClientDialog from '../../components/AddClientDialog';
 import { useDirectory, useOpenPayments, useClients } from '../../lib/hooks';
-import { ageFrom } from '../../lib/people';
 import { useFmt } from '../../lib/format';
 import { api } from '../../lib/api';
 import { syncNow } from '../../lib/sync';
@@ -58,7 +57,7 @@ export default function Clients() {
     if (filter === 'requests' && !(p.link.status === 'pending' || p.link.status === 'declined')) return false;
     if (filter === 'archived' && !(p.link.status === 'active' && p.link.provider_archived)) return false;
     if (!q) return true;
-    const hay = `${p.name} ${p.link.client_username} ${p.profile?.phone || ''} ${p.profile?.national_id || ''}`.toLocaleLowerCase('tr');
+    const hay = `${p.name} ${p.link.client_username} ${p.profile?.phone || ''} ${p.profile?.email || ''}`.toLocaleLowerCase('tr');
     return hay.includes(q.toLocaleLowerCase('tr'));
   });
 
@@ -115,7 +114,6 @@ export default function Clients() {
         ) : (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {list.map((p) => {
-              const age = ageFrom(p.profile?.birth_date);
               const venue = dir.venues.get(p.link.venue_id);
               const pending = p.link.status === 'pending';
               const declined = p.link.status === 'declined';
@@ -131,7 +129,6 @@ export default function Clients() {
                     <div className="truncate font-semibold">{p.name}</div>
                     <div className="truncate text-sm text-neutral-500">
                       @{p.link.client_username}
-                      {age != null && ` · ${t('clients.age', { count: age })}`}
                     </div>
                     <div className="mt-1 flex flex-wrap gap-1">
                       {pending && <Badge tone="info" icon="send">{t('clients.requestPending')}</Badge>}

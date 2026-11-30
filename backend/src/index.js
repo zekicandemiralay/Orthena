@@ -58,6 +58,7 @@ app.use('/api/admin', requireAdmin, require('./routes/admin'));
 app.use('/api/notify', require('./routes/notify'));
 app.use('/api/privacy', require('./routes/privacy'));
 app.use('/api/audit', requireAuth, require('./routes/audit'));
+app.use('/api/join', require('./routes/join'));
 
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found', code: 'not_found' }));
 
@@ -86,7 +87,7 @@ function ensureAdmin() {
   if (!password) {
     password = crypto.randomBytes(9).toString('base64url');
     console.log('\n╔══════════════════════════════════════════════╗');
-    console.log('║   Orthena — first admin provider      ║');
+    console.log('║   Orthena — first admin                      ║');
     console.log(`║   Username : ${username.padEnd(32)}║`);
     console.log(`║   Password : ${password.padEnd(32)}║`);
     console.log('║   Save this — it will not be shown again      ║');
@@ -95,11 +96,13 @@ function ensureAdmin() {
   const id = crypto.randomUUID();
   const t = nowIso();
   db.transaction(() => {
+    // ADMIN_EMAIL (optional) lets the admin sign in with it and reset a forgotten password by email.
+    const email = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase() || null;
     db.prepare(
-      `INSERT INTO accounts (id, username, kind, is_admin, status, password_hash, created_at, activated_at)
-       VALUES (?, ?, 'provider', 1, 'active', ?, ?, ?)`
-    ).run(id, username, bcrypt.hashSync(password, 11), t, t);
-    db.prepare("INSERT INTO provider_profiles (id, seq, fts, is_deleted, created_at, title) VALUES (?, ?, '{}', 0, ?, 'Dr.')").run(id, nextSeq(), t);
+      `INSERT INTO accounts (id, username, kind, is_admin, status, password_hash, email, email_verified_at, created_at, activated_at)
+       VALUES (?, ?, 'provider', 1, 'active', ?, ?, ?, ?, ?)`
+    ).run(id, username, bcrypt.hashSync(password, 11), email, email ? t : null, t, t);
+    db.prepare("INSERT INTO provider_profiles (id, seq, fts, is_deleted, created_at) VALUES (?, ?, '{}', 0, ?)").run(id, nextSeq(), t);
   })();
 }
 
@@ -116,6 +119,7 @@ ensureAdmin();
 
 if (require.main === module) {
   if (!process.env.APP_SECRET) console.warn('APP_SECRET is not set — using an insecure development secret.');
+  if (!process.env.SMTP_HOST) console.warn('SMTP is not set up: emails (sign-up and reset codes) are written to this log instead. Fine for testing only.');
   housekeeping();
   setInterval(housekeeping, 24 * 3600 * 1000).unref();
   startJobs(); // providers' morning summaries

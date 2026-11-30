@@ -213,10 +213,10 @@ function ProviderProfileEditor({ profile, onDone }) {
   const me = useMe();
   const p = profile || {};
   const [v, setV] = useState({
-    title: p.title ?? 'Dr.',
     first_name: p.first_name || '',
     last_name: p.last_name || '',
-    specialty: p.specialty || '',
+    business_name: p.business_name || '',
+    profession: p.profession || '',
     phone: p.phone || '',
     email: p.email || '',
     currency: p.currency || 'TRY',

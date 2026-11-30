@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ageFrom, providerName, initials, isValidTckn, clientName, suggestUsername, USERNAME_RE } from '../people';
+import { providerName, initials, clientName, suggestUsername, USERNAME_RE } from '../people';
 import { parseActivationQr } from '../../components/Qr';
 import { conflicts, canClientCancel } from '../appt';
 import { layoutDay } from '../layout';
@@ -24,19 +24,6 @@ describe('app updates', () => {
   });
 });
 
-describe('T.C. Kimlik No', () => {
-  it('accepts valid numbers', () => {
-    expect(isValidTckn('10000000146')).toBe(true);
-    expect(isValidTckn('12345678950')).toBe(true);
-  });
-  it('rejects typos, wrong length and a leading zero', () => {
-    expect(isValidTckn('10000000147')).toBe(false);
-    expect(isValidTckn('1000000014')).toBe(false);
-    expect(isValidTckn('01234567890')).toBe(false);
-    expect(isValidTckn('1234567895a')).toBe(false);
-  });
-});
-
 describe('names and usernames', () => {
   it('suggests an ASCII username from a Turkish name', () => {
     expect(suggestUsername('Ayşe Nur', 'Yılmaz')).toBe('aysenur.yilmaz');
@@ -44,15 +31,12 @@ describe('names and usernames', () => {
     expect(USERNAME_RE.test(suggestUsername('Çağrı', 'Öztürk'))).toBe(true);
   });
   it('formats names and initials', () => {
-    expect(providerName({ title: 'Dr.', first_name: 'Ayşe', last_name: 'Kaya' })).toBe('Dr. Ayşe Kaya');
-    expect(providerName({ title: 'Dr.' }, 'dr.x')).toBe('dr.x');
+    expect(providerName({ first_name: 'Ayşe', last_name: 'Kaya', business_name: 'Moda Stüdyo' })).toBe('Ayşe Kaya');
+    expect(providerName({ business_name: 'Moda Stüdyo' }, 'ayse.k')).toBe('Moda Stüdyo');
+    expect(providerName({}, 'ayse.k')).toBe('ayse.k');
     expect(clientName(null, 'ali.veli')).toBe('ali.veli');
-    expect(initials('Dr. Ayşe Kaya')).toBe('AK');
+    expect(initials('Ayşe Kaya')).toBe('AK');
     expect(initials('ismail')).toBe('İ');
-  });
-  it('computes age', () => {
-    expect(ageFrom('1990-05-17', new Date('2026-11-28'))).toBe(36);
-    expect(ageFrom('', new Date())).toBeNull();
   });
 });
 

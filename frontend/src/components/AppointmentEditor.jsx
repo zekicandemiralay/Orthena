@@ -6,7 +6,7 @@ import Icon from './Icons';
 import { DayWeather } from './Weather';
 import useUi, { toast } from '../store/uiStore';
 import useSettings from '../store/settingsStore';
-import { useAppointments, useVenues, useDirectory, useMe, useClients } from '../lib/hooks';
+import { useAppointments, useClients, useDirectory, useMe, useRecentTitles, useVenues } from '../lib/hooks';
 import { DURATIONS, apptColor, conflicts, minutesBetween } from '../lib/appt';
 import { layoutDay, snap } from '../lib/layout';
 import { createAppointment, updateRow } from '../lib/data';
@@ -147,8 +147,6 @@ function nextSlot(now = new Date()) {
   return d;
 }
 
-const TITLE_KEYS = ['examination', 'control', 'plan', 'consultation', 'procedure', 'followUp'];
-
 /** Create or edit an appointment (provider). Opened through uiStore.openEditor({ appointment } | { defaults }). */
 export default function AppointmentEditor() {
   const editor = useUi((s) => s.editor);
@@ -164,6 +162,7 @@ function EditorForm({ editor, onClose }) {
   const dir = useDirectory();
   const clients = useClients();
   const venues = useVenues(me?.id);
+  const recentTitles = useRecentTitles(me?.id);
   const defaultDuration = useSettings((s) => s.defaultDuration);
   const existing = editor.appointment || null;
   const defaults = editor.defaults || {};
@@ -328,18 +327,20 @@ function EditorForm({ editor, onClose }) {
         <div className="flex flex-col gap-4 md:col-start-1 md:row-start-2">
         <div>
           <Input label={t('editor.title')} placeholder={t('editor.titlePh')} value={title} onChange={(e) => setTitle(e.target.value)} />
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {TITLE_KEYS.map((k) => (
-              <button
-                key={k}
-                type="button"
-                onClick={() => setTitle(t(`editor.types.${k}`))}
-                className="rounded-full border border-neutral-200 px-2.5 py-1 text-xs text-neutral-600 hover:border-accent hover:text-accent dark:border-neutral-700 dark:text-neutral-300"
-              >
-                {t(`editor.types.${k}`)}
-              </button>
-            ))}
-          </div>
+          {recentTitles.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1.5" data-testid="recent-titles">
+              {recentTitles.map((x) => (
+                <button
+                  key={x}
+                  type="button"
+                  onClick={() => setTitle(x)}
+                  className="max-w-full truncate rounded-full border border-neutral-200 px-2.5 py-1 text-xs text-neutral-600 hover:border-accent hover:text-accent dark:border-neutral-700 dark:text-neutral-300"
+                >
+                  {x}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         <Textarea label={t('appt.description')} optional hint={t('editor.descriptionHint')} value={description} onChange={(e) => setDescription(e.target.value)} rows={3} />
         </div>

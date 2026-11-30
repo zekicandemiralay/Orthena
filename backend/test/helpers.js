@@ -13,6 +13,8 @@ process.env.ADMIN_USERNAME = 'admin';
 process.env.ADMIN_PASSWORD = 'admin-pass-1';
 process.env.SECURE_COOKIE = 'false';
 process.env.PUBLIC_URL = 'https://example.test:4011';
+process.env.POW_BITS = '4'; // sign-up puzzles stay instant in tests
+process.env.NODE_ENV = 'test';
 
 const app = require('../src/index');
 
@@ -102,22 +104,42 @@ function mut(table, rowId, fields, ts = iso()) {
   return { table, id: rowId, fields, fts: Object.fromEntries(Object.keys(fields).map((k) => [k, ts])) };
 }
 
-async function login(username, password, kind) {
+/** Signs in; then acknowledges the privacy notice / terms (unless `consent: false`). */
+async function login(username, password, kind, { consent = true } = {}) {
   const c = new Agent();
   const r = await c.post('/api/auth/login', { username, password, kind });
   if (r.status !== 200) throw new Error(`login ${username} failed: ${r.status} ${JSON.stringify(r.data)}`);
   c.account = r.data;
+  if (consent) await giveConsent(c);
   return c;
 }
 
-/** First sign-in; a client then also consents to the KVKK texts (unless `consent: false`). */
+/** First sign-in with a code; then acknowledges the notice / terms (unless `consent: false`). */
 async function activate(username, code, password, { consent = true } = {}) {
   const c = new Agent();
   const r = await c.post('/api/auth/activation/complete', { username, code, password });
   if (r.status !== 200) throw new Error(`activation of ${username} failed: ${r.status} ${JSON.stringify(r.data)}`);
   c.account = r.data;
-  if (consent && r.data.kind === 'client') await giveConsent(c);
+  if (consent) await giveConsent(c);
   return c;
+}
+
+/** Open sign-up, solving the puzzle like the app does. */
+async function signup(fields) {
+  const { solve } = require('../src/lib/pow');
+  const c = new Agent();
+  const ch = await c.get('/api/auth/challenge');
+  const r = await c.post('/api/auth/signup', { accept: true, ...fields, challenge: ch.data.challenge, nonce: solve(ch.data.challenge) });
+  c.account = r.data;
+  c.res = r;
+  return c;
+}
+
+/** The code in the last email sent to an address (no SMTP in tests: the mailer keeps them). */
+function lastCode(to) {
+  const { outbox } = require('../src/lib/mailer');
+  const m = [...outbox].reverse().find((x) => x.to === to);
+  return m ? m.text.match(/\b(\d{6})\b/)[1] : null;
 }
 
 async function giveConsent(c) {
@@ -135,4 +157,4 @@ async function allowedOrigin(origin) {
   return res.headers.get('access-control-allow-origin');
 }
 
-module.exports = { start, stop, Agent, id, iso, mut, login, activate, giveConsent, allowedOrigin };
+module.exports = { start, stop, Agent, id, iso, mut, login, activate, giveConsent, signup, lastCode, allowedOrigin };

@@ -49,6 +49,9 @@ function jsonCols(spec) {
 function outRow(user, table, row) {
   const spec = TABLES[table];
   if (spec.redact && spec.redact(user, row)) return { id: row.id, seq: row.seq, is_deleted: 1, redacted: 1, fts: {} };
+  // A deleted row travels as a bare tombstone: devices only need to drop it,
+  // and its contents must not reach a device that never had them.
+  if (row.is_deleted) return { id: row.id, seq: row.seq, is_deleted: 1, fts: {} };
   const out = { ...row, fts: safeParse(row.fts) };
   for (const c of jsonCols(spec)) out[c] = safeParse(row[c]);
   return out;

@@ -1,10 +1,14 @@
 // Accounts, activation codes and sessions.
 //
-// Nobody signs up by themselves. A provider creates a client account (an admin
-// provider creates provider accounts) by choosing the username; the account starts
-// "pending" with a 6-digit activation code. The new user scans the QR code (or
-// types username + code) and sets their own password. The same flow resets a
-// forgotten password: a new code puts the account back to pending.
+// Two ways in:
+//   - sign up in the app with an email address (providers in Orthena Pro,
+//     clients in Orthena); the address is confirmed with a 6-digit code
+//   - a provider creates a client's account (an admin creates a provider's):
+//     the account starts "pending" with a 6-digit sign-in code (QR), and the
+//     person sets their own password on first sign-in
+//
+// "Trusted" accounts may add clients / join businesses: a confirmed email, or
+// created by someone who was trusted. Others can only look around.
 
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
@@ -25,6 +29,38 @@ const PUBLIC_URL = () => (process.env.PUBLIC_URL || 'https://quarcnet0.tail84500
 const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{1,30}[a-z0-9]$/;
 const normUsername = (u) => String(u || '').trim().toLowerCase();
 const validUsername = (u) => USERNAME_RE.test(u);
+
+const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
+const normEmail = (e) => String(e || '').trim().toLowerCase();
+const validEmail = (e) => e.length <= 254 && EMAIL_RE.test(e);
+
+/** May add clients (providers) or join businesses (clients). */
+const isTrusted = (a) => !!a && (!!a.email_verified_at || !!a.created_by || !!a.is_admin);
+
+const TR_MAP = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i', û: 'u' };
+function usernameBase(s) {
+  return String(s || '')
+    .toLocaleLowerCase('tr')
+    .replace(/[çğıöşüâîû]/g, (c) => TR_MAP[c] || c)
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9._-]/g, '')
+    .replace(/^[._-]+|[._-]+$/g, '')
+    .slice(0, 24);
+}
+
+/** A free username from a wish (e.g. the email's local part), adding digits when taken. */
+function uniqueUsername(db, wish) {
+  let base = usernameBase(wish);
+  if (base.length < 3) base = `user${base}`;
+  const taken = (u) => !!db.prepare('SELECT 1 FROM accounts WHERE username = ?').get(u);
+  if (validUsername(base) && !taken(base)) return base;
+  for (let i = 0; i < 50; i++) {
+    const u = `${base}${crypto.randomInt(10, i < 20 ? 1000 : 100000)}`;
+    if (validUsername(u) && !taken(u)) return u;
+  }
+  return `user${crypto.randomBytes(5).toString('hex')}`;
+}
 
 function newCode() {
   return String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
@@ -51,21 +87,32 @@ const publicAccount = (a) => ({
   kind: a.kind,
   is_admin: !!a.is_admin,
   lang: a.lang,
+  email: a.email || null,
+  email_verified: !!a.email_verified_at,
+  trusted: isTrusted(a),
   summary_time: a.kind === 'provider' ? a.summary_time ?? '' : undefined,
 });
 
 /**
- * Creates a pending account and its (empty) profile row. Must run inside a
- * transaction together with whatever else the caller creates (e.g. the link).
+ * Creates an account and its profile row. Without passwordHash it starts
+ * pending with a sign-in code (created by someone else); with one it is active
+ * at once (signed up in the app). Must run inside a transaction together with
+ * whatever else the caller creates (e.g. the link).
  */
-function createAccount(db, { username, kind, createdBy = null, isAdmin = false, profile = {} }) {
+function createAccount(db, { username, kind, createdBy = null, isAdmin = false, profile = {}, email = null, passwordHash = null, lang = 'tr' }) {
   const id = crypto.randomUUID();
-  const code = newCode();
   const created = nowIso();
-  db.prepare(
-    `INSERT INTO accounts (id, username, kind, is_admin, status, activation_code, activation_expires_at, created_by, created_at)
-     VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?)`
-  ).run(id, username, kind, isAdmin ? 1 : 0, code, now() + ACTIVATION_DAYS() * 86400, createdBy, created);
+  if (passwordHash) {
+    db.prepare(
+      `INSERT INTO accounts (id, username, kind, is_admin, status, password_hash, email, created_by, lang, created_at, activated_at)
+       VALUES (?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?)`
+    ).run(id, username, kind, isAdmin ? 1 : 0, passwordHash, email, createdBy, lang, created, created);
+  } else {
+    db.prepare(
+      `INSERT INTO accounts (id, username, kind, is_admin, status, activation_code, activation_expires_at, email, created_by, lang, created_at)
+       VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?)`
+    ).run(id, username, kind, isAdmin ? 1 : 0, newCode(), now() + ACTIVATION_DAYS() * 86400, email, createdBy, lang, created);
+  }
 
   const table = kind === 'provider' ? 'provider_profiles' : 'client_profiles';
   const cols = Object.keys(profile);
@@ -143,6 +190,7 @@ function revokeSession(db, sid) {
   db.prepare('UPDATE sessions SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL').run(now(), sid);
   db.prepare('DELETE FROM push_subscriptions WHERE session_id = ?').run(sid);
   db.prepare('DELETE FROM device_tokens WHERE session_id = ?').run(sid);
+  db.prepare('DELETE FROM push_tokens WHERE session_id = ?').run(sid);
 }
 
 function revokeAllSessions(db, accountId) {
@@ -151,6 +199,26 @@ function revokeAllSessions(db, accountId) {
   db.prepare('UPDATE accounts SET tokens_valid_after = ? WHERE id = ?').run(t, accountId);
   db.prepare('DELETE FROM push_subscriptions WHERE account_id = ?').run(accountId);
   db.prepare('DELETE FROM device_tokens WHERE account_id = ?').run(accountId);
+  db.prepare('DELETE FROM push_tokens WHERE account_id = ?').run(accountId);
+}
+
+// ---- join links (a provider's link / QR that clients open to connect) ------------------
+
+const joinUrl = (token) => `${PUBLIC_URL()}/j/${token}`;
+const newJoinToken = () => crypto.randomBytes(8).toString('base64url');
+
+/** The provider's current join token, created on first use. */
+function joinTokenOf(db, accountId) {
+  const a = db.prepare('SELECT join_token FROM accounts WHERE id = ?').get(accountId);
+  if (a?.join_token) return a.join_token;
+  return renewJoinToken(db, accountId);
+}
+
+/** A new token: the old link and QR stop working. */
+function renewJoinToken(db, accountId) {
+  const token = newJoinToken();
+  db.prepare('UPDATE accounts SET join_token = ? WHERE id = ?').run(token, accountId);
+  return token;
 }
 
 /**
@@ -220,6 +288,14 @@ module.exports = {
   now,
   normUsername,
   validUsername,
+  normEmail,
+  validEmail,
+  isTrusted,
+  uniqueUsername,
+  joinUrl,
+  joinTokenOf,
+  renewJoinToken,
+  PUBLIC_URL,
   activationInfo,
   activationUrl,
   publicAccount,

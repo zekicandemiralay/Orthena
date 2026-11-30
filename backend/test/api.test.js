@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { start, stop, Agent, id, iso, mut, login, activate, giveConsent, allowedOrigin } = require('./helpers');
+const { start, stop, Agent, id, iso, mut, login, activate, giveConsent, signup, lastCode, allowedOrigin } = require('./helpers');
 
 test.before(start);
 test.after(stop);
@@ -26,25 +26,25 @@ test('admin signs in; the wrong role is refused with a hint', async () => {
 });
 
 test('admin creates a provider, who activates with username + code', async () => {
-  const r = await S.admin.post('/api/admin/providers', { username: 'Dr.Ayse', title: 'Dr.', first_name: 'Ayşe', last_name: 'Kaya' });
+  const r = await S.admin.post('/api/admin/providers', { username: 'Ayse.Kaya', first_name: 'Ayşe', last_name: 'Kaya', business_name: 'Moda Stüdyo' });
   assert.equal(r.status, 201);
-  assert.equal(r.data.username, 'dr.ayse'); // usernames are case-insensitive, stored lower case
+  assert.equal(r.data.username, 'ayse.kaya'); // usernames are case-insensitive, stored lower case
   assert.equal(r.data.status, 'pending');
   assert.match(r.data.activation.code, /^\d{6}$/);
-  assert.equal(r.data.activation.url, `https://example.test:4011/activate?u=dr.ayse&c=${r.data.activation.code}`);
+  assert.equal(r.data.activation.url, `https://example.test:4011/activate?u=ayse.kaya&c=${r.data.activation.code}`);
 
   const c = new Agent();
-  const check = await c.post('/api/auth/activation/check', { username: 'DR.AYSE', code: r.data.activation.code });
+  const check = await c.post('/api/auth/activation/check', { username: 'AYSE.KAYA', code: r.data.activation.code });
   assert.equal(check.status, 200);
   assert.equal(check.data.kind, 'provider');
 
-  S.doc = await activate('dr.ayse', r.data.activation.code, 'provider-pass-1');
+  S.doc = await activate('ayse.kaya', r.data.activation.code, 'provider-pass-1');
   assert.equal(S.doc.account.kind, 'provider');
   const me = await S.doc.get('/api/auth/me');
-  assert.equal(me.data.username, 'dr.ayse');
+  assert.equal(me.data.username, 'ayse.kaya');
 
   // The code is single-use.
-  const again = await c.post('/api/auth/activation/check', { username: 'dr.ayse', code: r.data.activation.code });
+  const again = await c.post('/api/auth/activation/check', { username: 'ayse.kaya', code: r.data.activation.code });
   assert.equal(again.status, 404);
 });
 
@@ -98,7 +98,7 @@ test('wrong codes are counted; too many kill the code; a new one works', async (
 
   const ok = await c.post('/api/auth/activation/check', { username: 'ali.veli', code: S.code });
   assert.equal(ok.status, 200);
-  assert.equal(ok.data.created_by.name, 'Dr. Ayşe Kaya');
+  assert.equal(ok.data.created_by.name, 'Ayşe Kaya');
 
   const short = await c.post('/api/auth/activation/complete', { username: 'ali.veli', code: S.code, password: 'short' });
   assert.equal(short.status, 400);
@@ -123,14 +123,14 @@ test('client activates and sees their provider, venue and prefilled profile', as
 });
 
 test('client fills in their profile; the provider sees it', async () => {
-  const [r] = await S.pat.push([
-    mut('client_profiles', S.clientId, { birth_date: '1990-05-17', national_id: '10000000146', phone: '+90 555 000 00 00', completed_at: iso() }),
-  ]);
+  const [r] = await S.pat.push([mut('client_profiles', S.clientId, { phone: '+90 555 000 00 00', city: 'İstanbul', completed_at: iso() })]);
   assert.equal(r.status, 'ok');
-  const [bad] = await S.pat.push([mut('client_profiles', S.clientId, { national_id: '12ab' })]);
-  assert.equal(bad.status, 'invalid');
+  // Fields Orthena doesn't have (no ID numbers, nothing sensitive) are refused.
+  const [bad] = await S.pat.push([mut('client_profiles', S.clientId, { national_id: '10000000146' })]);
+  assert.notEqual(bad.status, 'ok');
   const drows = await S.doc.pullAll();
-  assert.equal(drows.client_profiles.get(S.clientId).birth_date, '1990-05-17');
+  assert.equal(drows.client_profiles.get(S.clientId).city, 'İstanbul');
+  assert.equal(drows.client_profiles.get(S.clientId).national_id, undefined);
 });
 
 test('appointments: provider creates, client is notified and can only cancel', async () => {
@@ -283,8 +283,8 @@ test('payments: client reads, only the provider marks paid', async () => {
 });
 
 test('a second provider needs the client’s approval', async () => {
-  const r = await S.admin.post('/api/admin/providers', { username: 'dr.mehmet', first_name: 'Mehmet', last_name: 'Öz' });
-  S.doc2 = await activate('dr.mehmet', r.data.activation.code, 'provider-pass-2');
+  const r = await S.admin.post('/api/admin/providers', { username: 'mehmet.oz', first_name: 'Mehmet', last_name: 'Öz' });
+  S.doc2 = await activate('mehmet.oz', r.data.activation.code, 'provider-pass-2');
 
   const none = await S.doc2.post('/api/provider/links', { username: 'nobody.here' });
   assert.equal(none.status, 404);
@@ -313,7 +313,7 @@ test('a second provider needs the client’s approval', async () => {
   const acc = await S.pat.post(`/api/client/links/${S.link2}/accept`);
   assert.equal(acc.status, 200);
   d2 = await S.doc2.pullAll(dBefore);
-  assert.equal(d2.client_profiles.get(S.clientId).birth_date, '1990-05-17');
+  assert.equal(d2.client_profiles.get(S.clientId).city, 'İstanbul');
   assert.ok([...d2.notifications.values()].some((n) => n.kind === 'link_accepted'));
 
   // ... but never provider 1's records about the client.
@@ -427,12 +427,12 @@ test('a provider may renew the code of a client who never signed in', async () =
 
 test('a disabled provider is signed out and cannot sign in', async () => {
   const list = await S.admin.get('/api/admin/providers');
-  const d2 = list.data.find((d) => d.username === 'dr.mehmet');
+  const d2 = list.data.find((d) => d.username === 'mehmet.oz');
   const r = await S.admin.req('PATCH', `/api/admin/providers/${d2.id}`, { status: 'disabled' });
   assert.equal(r.data.status, 'disabled');
   assert.equal((await S.doc2.get('/api/auth/me')).status, 401);
   const c = new Agent();
-  const l = await c.post('/api/auth/login', { username: 'dr.mehmet', password: 'provider-pass-2', kind: 'provider' });
+  const l = await c.post('/api/auth/login', { username: 'mehmet.oz', password: 'provider-pass-2', kind: 'provider' });
   assert.equal(l.status, 403);
   // The last admin can't be disabled or demoted.
   const self = list.data.find((d) => d.username === 'admin');
@@ -466,7 +466,7 @@ test('anonymous requests are refused', async () => {
   assert.equal((await S.pat.post('/api/provider/clients', { username: 'x.y.z' })).status, 403);
 });
 
-test('clients see their records only after KVKK consent; withdrawing tells the admins', async () => {
+test('nothing is served before the privacy notice (and, providers, the terms) is acknowledged', async () => {
   const c = await activate('zeynep.ak', S.pat2Code, 'client-pass-2', { consent: false });
   const blocked = await c.get('/api/sync/pull');
   assert.equal(blocked.status, 403);
@@ -474,33 +474,25 @@ test('clients see their records only after KVKK consent; withdrawing tells the a
 
   const texts = await c.get('/api/privacy');
   assert.equal(texts.data.status.current, false);
-  assert.match(texts.data.notice.tr, /KVKK|Kişisel Verilerin Korunması/);
-  assert.ok(texts.data.consent.en.length > 50);
+  assert.match(texts.data.notice.tr, /Kişisel Verilerin Korunması/);
+  assert.doesNotMatch(texts.data.notice.tr, /açık rıza/i); // no explicit consent: no special category data
+  assert.match(texts.data.terms.tr, /sağlık verisi/); // providers are told not to enter any
   const stale = await c.post('/api/privacy/consent', { version: texts.data.version - 1 });
   assert.equal(stale.status, 409);
   assert.equal(stale.data.code, 'version_changed');
   await giveConsent(c);
   assert.equal((await c.get('/api/sync/pull')).status, 200);
 
-  // New texts from the admin = a new version: clients are asked again.
-  const put = await S.admin.req('PUT', '/api/admin/privacy', { controller: { name: 'Kaya Klinik', email: 'kvkk@example.test' } });
-  assert.equal(put.data.settings.controller.name, 'Kaya Klinik');
-  assert.match(put.data.texts.notice.tr, /Kaya Klinik/);
+  // New texts from the admin = a new version: everyone is asked again, providers too.
+  const put = await S.admin.req('PUT', '/api/admin/privacy', { controller: { name: 'Orthena Test', email: 'privacy@example.test' } });
+  assert.equal(put.data.settings.controller.name, 'Orthena Test');
+  assert.match(put.data.texts.notice.tr, /Orthena Test/);
   assert.equal((await c.get('/api/sync/pull')).data.code, 'consent_required');
+  assert.equal((await S.doc.get('/api/sync/pull')).data.code, 'consent_required');
   assert.equal((await S.doc.get('/api/admin/privacy')).status, 403);
-  await giveConsent(c);
-  await giveConsent(S.pat);
-
-  const w = await c.post('/api/privacy/withdraw');
-  assert.equal(w.data.status.current, false);
-  assert.equal((await c.get('/api/sync/pull')).status, 403);
-  const adminRows = await S.admin.pullAll();
-  assert.ok([...adminRows.notifications.values()].some((n) => n.kind === 'consent_withdrawn' && n.params.username === 'zeynep.ak' && n.priority === 'high'));
-
-  const del = await c.post('/api/privacy/deletion-request', { note: 'Please delete my data' });
-  assert.equal(del.status, 200);
-  const again = await S.admin.pullAll();
-  assert.ok([...again.notifications.values()].some((n) => n.kind === 'deletion_request' && n.params.excerpt === 'Please delete my data'));
+  for (const who of [c, S.pat, S.doc, S.admin]) await giveConsent(who);
+  assert.equal((await S.doc.get('/api/sync/pull')).status, 200);
+  S.pat2 = c;
 });
 
 test('a client downloads their data with a one-time link', async () => {
@@ -511,7 +503,7 @@ test('a client downloads their data with a one-time link', async () => {
   assert.equal(dl.status, 200);
   assert.equal(dl.data.account.username, 'ali.veli');
   assert.ok(dl.data.data.appointments.some((a) => a.id === S.appt));
-  assert.ok(dl.data.consents.length >= 2);
+  assert.ok(dl.data.consents.length >= 1);
   assert.equal((await anon.get(link.data.path)).status, 410); // one use only
 });
 
@@ -527,7 +519,7 @@ test('the access log shows who viewed and changed a client’s records', async (
   await S.doc.push([mut('appointments', S.appt, { title: 'Control' })]);
 
   const log = (await S.pat.get('/api/privacy/access-log')).data;
-  assert.ok(log.some((e) => e.action === 'record_view' && e.actor.username === 'dr.ayse' && e.details.viewed_at === at));
+  assert.ok(log.some((e) => e.action === 'record_view' && e.actor.username === 'ayse.kaya' && e.details.viewed_at === at));
   const change = log.find((e) => e.action === 'record_change' && e.target === `appointments:${S.appt}`);
   assert.ok(change);
   assert.deepEqual(change.details.fields, ['title']); // which fields, never their values
@@ -622,4 +614,221 @@ test('providers get a morning summary of the day at the time they chose', async 
 
   await S.doc.post('/api/auth/prefs', { summary_time: '' });
   assert.equal((await S.doc.get('/api/auth/me')).data.summary_time, '');
+});
+
+// ---- open sign-up, email codes, join links, deletion, native push ----------------------------
+
+test('anyone can sign up: a puzzle against bots, the notice, then confirming the email', async () => {
+  const anon = new Agent();
+  const noPuzzle = await anon.post('/api/auth/signup', { kind: 'provider', first_name: 'Elif', last_name: 'Demir', email: 'elif@example.test', password: 'elif-pass-1', accept: true });
+  assert.equal(noPuzzle.data.code, 'challenge_failed');
+  const bot = await signup({ kind: 'provider', first_name: 'B', last_name: 'Ot', email: 'bot@example.test', password: 'bot-pass-1', website: 'http://spam' });
+  assert.equal(bot.res.status, 400);
+  const noAccept = await signup({ kind: 'provider', first_name: 'Elif', last_name: 'Demir', email: 'elif@example.test', password: 'elif-pass-1', accept: false });
+  assert.equal(noAccept.res.data.code, 'accept_required');
+
+  S.elif = await signup({ kind: 'provider', first_name: 'Elif', last_name: 'Demir', business_name: 'Demir Atölye', email: 'Elif@Example.test', password: 'elif-pass-1' });
+  assert.equal(S.elif.res.status, 201);
+  assert.equal(S.elif.account.kind, 'provider');
+  assert.equal(S.elif.account.email, 'elif@example.test');
+  assert.equal(S.elif.account.email_verified, false);
+  assert.equal(S.elif.account.trusted, false);
+  assert.match(S.elif.account.username, /^elif/);
+
+  const twice = await signup({ kind: 'client', first_name: 'X', last_name: 'Y', email: 'elif@example.test', password: 'elif-pass-1' });
+  assert.equal(twice.res.data.code, 'email_taken');
+
+  // The sign-up form showed the notice and terms: records are served at once.
+  assert.equal((await S.elif.get('/api/sync/pull')).status, 200);
+  // ...but an unconfirmed account can't add anyone or share a join link.
+  assert.equal((await S.elif.post('/api/provider/clients', { username: 'early.bird' })).data.code, 'verify_email');
+  assert.equal((await S.elif.get('/api/provider/join-link')).data.code, 'verify_email');
+
+  assert.equal((await S.elif.post('/api/auth/email/verify', { code: '000000' })).data.code, 'wrong_code');
+  const code = lastCode('elif@example.test');
+  assert.match(code, /^\d{6}$/);
+  const ok = await S.elif.post('/api/auth/email/verify', { code });
+  assert.equal(ok.data.email_verified, true);
+  assert.equal(ok.data.trusted, true);
+  assert.equal((await S.elif.post('/api/provider/clients', { username: 'early.bird' })).status, 201);
+
+  // Sign in with the email address as well as the username.
+  const again = await login('ELIF@example.test', 'elif-pass-1', 'provider');
+  assert.equal(again.account.id, S.elif.account.id);
+});
+
+test('a client joins a provider through the provider’s link / QR', async () => {
+  const link = await S.elif.get('/api/provider/join-link');
+  assert.match(link.data.url, /^https:\/\/example\.test:4011\/j\/[\w-]+$/);
+  S.joinToken = link.data.token;
+  const preview = await new Agent().get(`/api/join/${S.joinToken}`);
+  assert.equal(preview.data.provider.name, 'Elif Demir');
+  assert.equal(preview.data.provider.business_name, 'Demir Atölye');
+  assert.equal((await new Agent().get('/api/join/not-a-token')).status, 404);
+
+  S.can = await signup({ kind: 'client', first_name: 'Can', last_name: 'Yıldız', email: 'can@example.test', password: 'can-pass-1' });
+  assert.equal((await S.can.post('/api/client/join', { token: S.joinToken })).data.code, 'verify_email');
+  await S.can.post('/api/auth/email/verify', { code: lastCode('can@example.test') });
+  const joined = await S.can.post('/api/client/join', { token: S.joinToken });
+  assert.equal(joined.data.ok, true);
+  assert.equal((await S.can.post('/api/client/join', { token: S.joinToken })).data.already, true);
+
+  const prows = await S.elif.pullAll();
+  const l = [...prows.links.values()].find((x) => x.client_id === S.can.account.id);
+  assert.equal(l.status, 'active');
+  assert.equal(l.via_link, 1);
+  assert.equal(prows.client_profiles.get(S.can.account.id).first_name, 'Can');
+  assert.ok([...prows.notifications.values()].some((n) => n.kind === 'client_joined' && n.params.client_name === 'Can Yıldız'));
+  const crows = await S.can.pullAll();
+  assert.equal(crows.provider_profiles.get(S.elif.account.id).business_name, 'Demir Atölye');
+
+  // A new link: the old one (and printed QR codes) stop working.
+  const renewed = await S.elif.post('/api/provider/join-link');
+  assert.notEqual(renewed.data.token, S.joinToken);
+  assert.equal((await new Agent().get(`/api/join/${S.joinToken}`)).status, 404);
+});
+
+test('a forgotten password is reset with a code sent by email', async () => {
+  const anon = new Agent();
+  assert.equal((await anon.post('/api/auth/reset/request', { email: 'nobody@example.test' })).data.ok, true); // tells strangers nothing
+  assert.equal(lastCode('nobody@example.test'), null);
+  await anon.post('/api/auth/reset/request', { email: 'can@example.test' });
+  const code = lastCode('can@example.test');
+  const wrong = await anon.post('/api/auth/reset/complete', { email: 'can@example.test', code: '111111', password: 'can-pass-new' });
+  assert.equal(wrong.data.code, 'wrong_code');
+  const ok = await anon.post('/api/auth/reset/complete', { email: 'can@example.test', code, password: 'can-pass-new' });
+  assert.equal(ok.status, 200);
+  assert.equal((await S.can.get('/api/auth/me')).status, 401); // signed out everywhere else
+  assert.equal((await new Agent().post('/api/auth/login', { username: 'can@example.test', password: 'can-pass-1' })).status, 401);
+  S.can = await login('can@example.test', 'can-pass-new', 'client');
+});
+
+test('native push: phones register; Apple and Firebase are called when their keys are set', async () => {
+  const http = require('http');
+  const http2 = require('http2');
+  const crypto = require('crypto');
+  const push = require('../src/lib/push');
+  const { getDb } = require('../src/db');
+
+  const apnsCalls = [];
+  const apns = http2.createServer();
+  apns.on('stream', (stream, headers) => {
+    let body = '';
+    stream.on('data', (d) => (body += d));
+    stream.on('end', () => {
+      apnsCalls.push({ headers, body: JSON.parse(body) });
+      const gone = headers[':path'].endsWith('/gone-token');
+      stream.respond({ ':status': gone ? 410 : 200 });
+      stream.end(gone ? JSON.stringify({ reason: 'Unregistered' }) : '');
+    });
+  });
+  const fcmCalls = [];
+  const fcm = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (d) => (body += d));
+    req.on('end', () => {
+      if (req.url === '/token') {
+        res.setHeader('content-type', 'application/json');
+        res.end(JSON.stringify({ access_token: 'fcm-access', expires_in: 3600 }));
+        return;
+      }
+      fcmCalls.push({ url: req.url, auth: req.headers.authorization, body: JSON.parse(body) });
+      res.setHeader('content-type', 'application/json');
+      res.end('{}');
+    });
+  });
+  await new Promise((r) => apns.listen(0, r));
+  await new Promise((r) => fcm.listen(0, r));
+  const ec = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const rsa = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+  Object.assign(process.env, {
+    APNS_URL: `http://127.0.0.1:${apns.address().port}`,
+    APNS_KEY: Buffer.from(ec.privateKey.export({ type: 'pkcs8', format: 'pem' })).toString('base64'),
+    APNS_KEY_ID: 'KEY123',
+    APNS_TEAM_ID: 'TEAM123',
+    FCM_URL: `http://127.0.0.1:${fcm.address().port}`,
+    FCM_TOKEN_URL: `http://127.0.0.1:${fcm.address().port}/token`,
+    FCM_SERVICE_ACCOUNT: JSON.stringify({ project_id: 'orthena-test', client_email: 'push@orthena-test.iam', private_key: rsa.privateKey.export({ type: 'pkcs8', format: 'pem' }) }),
+  });
+  try {
+    const bad = await S.can.post('/api/notify/push-token', { token: 'x', platform: 'windows', app: 'client' });
+    assert.equal(bad.status, 400);
+    const ios = await S.can.post('/api/notify/push-token', { token: 'ios-token-1', platform: 'ios', app: 'client' });
+    assert.equal(ios.data.delivered, true);
+    await S.can.post('/api/notify/push-token', { token: 'gone-token', platform: 'ios', app: 'client' });
+    const android = await S.can.post('/api/notify/push-token', { token: 'android-token-1', platform: 'android', app: 'client' });
+    assert.equal(android.data.delivered, true);
+
+    const start = iso(2 * 86400000);
+    await S.elif.push([mut('appointments', id(), { client_id: S.can.account.id, start, end: iso(2 * 86400000 + 1800000), title: 'Ders' })]);
+    for (let i = 0; i < 50 && (apnsCalls.length < 2 || fcmCalls.length < 1); i++) await new Promise((r) => setTimeout(r, 100));
+
+    const call = apnsCalls.find((c) => c.headers[':path'] === '/3/device/ios-token-1');
+    assert.ok(call, 'APNs was called');
+    assert.equal(call.headers['apns-topic'], 'com.orthena.app');
+    assert.equal(call.headers.authorization.split('.').length, 3); // bearer <JWT>
+    assert.equal(call.body.aps.alert.title, 'Yeni randevu');
+    assert.equal(fcmCalls[0].url, '/v1/projects/orthena-test/messages:send');
+    assert.equal(fcmCalls[0].auth, 'Bearer fcm-access');
+    assert.equal(fcmCalls[0].body.message.token, 'android-token-1');
+    assert.equal(fcmCalls[0].body.message.notification.title, 'Yeni randevu');
+    // A token Apple says is gone is forgotten.
+    assert.equal(getDb().prepare("SELECT COUNT(*) AS c FROM push_tokens WHERE token = 'gone-token'").get().c, 0);
+  } finally {
+    for (const k of ['APNS_URL', 'APNS_KEY', 'APNS_KEY_ID', 'APNS_TEAM_ID', 'FCM_URL', 'FCM_TOKEN_URL', 'FCM_SERVICE_ACCOUNT']) delete process.env[k];
+    push._reset();
+    await new Promise((r) => apns.close(r));
+    await new Promise((r) => fcm.close(r));
+  }
+});
+
+test('deleting an account: a client’s profile goes, the provider keeps the history', async () => {
+  assert.equal((await S.can.post('/api/auth/delete-account', { password: 'wrong' })).data.code, 'wrong_password');
+  const ok = await S.can.post('/api/auth/delete-account', { password: 'can-pass-new' });
+  assert.equal(ok.data.ok, true);
+  assert.equal((await S.can.get('/api/auth/me')).status, 401);
+  assert.equal((await new Agent().post('/api/auth/login', { username: 'can@example.test', password: 'can-pass-new' })).status, 401);
+
+  const prows = await S.elif.pullAll();
+  const l = [...prows.links.values()].find((x) => x.client_id === S.can.account.id);
+  assert.equal(l.status, 'removed');
+  assert.equal(prows.client_profiles.get(S.can.account.id).is_deleted, 1);
+  assert.equal(prows.client_profiles.get(S.can.account.id).first_name, undefined); // a bare tombstone
+  assert.ok([...prows.appointments.values()].some((a) => a.client_id === S.can.account.id && !a.is_deleted)); // the provider's records stay
+
+  // The address is free again.
+  const back = await signup({ kind: 'client', first_name: 'Can', last_name: 'Yıldız', email: 'can@example.test', password: 'can-pass-2' });
+  assert.equal(back.res.status, 201);
+});
+
+test('deleting a provider removes their business; the last admin can’t leave', async () => {
+  const { getDb } = require('../src/db');
+  const venue = id();
+  await S.elif.push([mut('venues', venue, { name: 'Atölye' })]);
+  assert.equal((await S.elif.post('/api/auth/delete-account', { password: 'elif-pass-1' })).data.ok, true);
+  const db = getDb();
+  const v = db.prepare('SELECT * FROM venues WHERE id = ?').get(venue);
+  assert.equal(v.is_deleted, 1);
+  assert.equal(v.name, ''); // emptied, not just hidden
+  const acc = db.prepare('SELECT * FROM accounts WHERE id = ?').get(S.elif.account.id);
+  assert.equal(acc.status, 'deleted');
+  assert.equal(acc.email, null);
+  assert.match(acc.username, /^deleted-/);
+  // early.bird was created by Elif and never used: gone too.
+  assert.equal(db.prepare("SELECT status FROM accounts WHERE created_by = ? AND kind = 'client'").get(S.elif.account.id).status, 'deleted');
+
+  const last = await S.admin.post('/api/auth/delete-account', { password: 'admin-pass-1' });
+  assert.equal(last.data.code, 'last_admin');
+});
+
+test('sign-ups whose email is never confirmed are removed after a week', async () => {
+  const { getDb } = require('../src/db');
+  const { prune } = require('../src/lib/maintenance');
+  const lazy = await signup({ kind: 'client', first_name: 'Lazy', last_name: 'One', email: 'lazy@example.test', password: 'lazy-pass-1' });
+  const db = getDb();
+  db.prepare('UPDATE accounts SET created_at = ? WHERE id = ?').run(new Date(Date.now() - 8 * 86400000).toISOString(), lazy.account.id);
+  const out = prune();
+  assert.ok(out.unconfirmedAccounts >= 1);
+  assert.equal(db.prepare('SELECT status FROM accounts WHERE id = ?').get(lazy.account.id).status, 'deleted');
+  assert.equal(db.prepare("SELECT status FROM accounts WHERE username = 'admin'").get().status, 'active'); // admins are never touched
 });

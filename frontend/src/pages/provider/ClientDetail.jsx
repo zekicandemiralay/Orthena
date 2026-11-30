@@ -11,7 +11,6 @@ import Plans from '../../components/Plans';
 import PaymentPlans from '../../components/PaymentPlans';
 import { ActivationCard } from '../../components/Qr';
 import { useVenues, useDirectory, useMe, useNoteCounts, useClient, useClientAppointments } from '../../lib/hooks';
-import { ageFrom } from '../../lib/people';
 import { useFmt } from '../../lib/format';
 import { saveProfile, updateRow } from '../../lib/data';
 import { api } from '../../lib/api';
@@ -122,7 +121,6 @@ function Overview({ link, profile, name }) {
   const [editing, setEditing] = useState(false);
   const [picker, setPicker] = useState(false);
   const p = profile || {};
-  const age = ageFrom(p.birth_date);
   const venue = venues.find((c) => c.id === link.venue_id);
 
   return (
@@ -133,9 +131,7 @@ function Overview({ link, profile, name }) {
             <Avatar name={name} photo={p.photo} size={72} />
             <div className="min-w-0 flex-1">
               <h2 className="truncate text-xl font-semibold">{name}</h2>
-              <p className="text-sm text-neutral-500">
-                {[age != null && t('clients.age', { count: age }), p.gender && t(`profile.genders.${p.gender}`)].filter(Boolean).join(' · ') || `@${link.client_username}`}
-              </p>
+              <p className="text-sm text-neutral-500">@{link.client_username}</p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {!link.client_activated && (
                   <Badge tone="warn" icon="qr">
@@ -169,35 +165,15 @@ function Overview({ link, profile, name }) {
         </Card>
 
         <Card className="p-3">
-          <SectionTitle className="px-2 pt-1">{t('profile.personal')}</SectionTitle>
+          <SectionTitle className="px-2 pt-1">{t('profile.contact')}</SectionTitle>
           <div className="grid sm:grid-cols-2">
-            <Row icon="cake" label={t('profile.birthDate')} value={p.birth_date && `${fmt.date(p.birth_date)}${age != null ? ` (${t('clients.age', { count: age })})` : ''}`} />
-            <Row icon="idcard" label={t('profile.nationalId')} value={p.national_id} />
             <Row icon="phone" label={t('profile.phone')} value={p.phone} href={p.phone && `tel:${p.phone}`} />
             <Row icon="mail" label={t('profile.email')} value={p.email} href={p.email && `mailto:${p.email}`} />
             <Row icon="pin" label={t('profile.address')} value={[p.address, p.city].filter(Boolean).join(', ')} />
           </div>
-          {!p.birth_date && !p.phone && !p.email && <p className="px-2 pb-2 text-sm text-neutral-500">{t('clients.noInfoYet')}</p>}
+          {!p.phone && !p.email && !p.address && !p.city && <p className="px-2 pb-2 text-sm text-neutral-500">{t('clients.noInfoYet')}</p>}
         </Card>
 
-        <Card className="p-3">
-          <SectionTitle className="px-2 pt-1">{t('profile.health')}</SectionTitle>
-          <div className="grid sm:grid-cols-2">
-            <Row icon="droplet" label={t('profile.bloodType')} value={p.blood_type} />
-            <Row icon="alert" label={t('profile.allergies')} value={p.allergies} tone="font-medium text-rose-600 dark:text-rose-400" />
-            <Row icon="heart" label={t('profile.conditions')} value={p.conditions} />
-            <Row icon="clipboard" label={t('profile.medications')} value={p.medications} />
-          </div>
-          {!p.blood_type && !p.allergies && !p.conditions && !p.medications && <p className="px-2 pb-2 text-sm text-neutral-500">{t('clients.noHealthInfo')}</p>}
-        </Card>
-
-        {(p.emergency_name || p.emergency_phone) && (
-          <Card className="p-3">
-            <SectionTitle className="px-2 pt-1">{t('profile.emergency')}</SectionTitle>
-            <Row icon="user" label={t('profile.emergencyName')} value={p.emergency_name} />
-            <Row icon="phone" label={t('profile.emergencyPhone')} value={p.emergency_phone} href={p.emergency_phone && `tel:${p.emergency_phone}`} />
-          </Card>
-        )}
       </div>
 
       <div className="flex flex-col gap-4">

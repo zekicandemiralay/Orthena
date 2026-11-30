@@ -2,9 +2,9 @@
 // recipient's device can show it without needing any other row.
 
 function providerName(db, id) {
-  const p = db.prepare('SELECT title, first_name, last_name FROM provider_profiles WHERE id = ?').get(id);
-  const name = p ? [p.title, p.first_name, p.last_name].filter(Boolean).join(' ').trim() : '';
-  if (name && (p.first_name || p.last_name)) return name;
+  const p = db.prepare('SELECT first_name, last_name, business_name FROM provider_profiles WHERE id = ?').get(id);
+  const name = p ? [p.first_name, p.last_name].filter(Boolean).join(' ').trim() || p.business_name : '';
+  if (name) return name;
   const a = db.prepare('SELECT username FROM accounts WHERE id = ?').get(id);
   return a ? a.username : '?';
 }

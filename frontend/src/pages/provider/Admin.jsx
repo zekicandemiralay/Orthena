@@ -505,23 +505,21 @@ function KvkkTab() {
 
 // ---- add a provider --------------------------------------------------------------------------
 
-const TITLES = ['Dr.', 'Dt.', 'Uzm. Dr.', 'Op. Dr.', 'Doç. Dr.', 'Prof. Dr.', ''];
-
 function AddProvider({ open, onClose, onCreated }) {
   const { t } = useTranslation();
-  const [v, setV] = useState({ title: 'Dr.', first_name: '', last_name: '', username: '', is_admin: false });
+  const [v, setV] = useState({ first_name: '', last_name: '', business_name: '', username: '', is_admin: false });
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
     if (open) {
-      setV({ title: 'Dr.', first_name: '', last_name: '', username: '', is_admin: false });
+      setV({ first_name: '', last_name: '', business_name: '', username: '', is_admin: false });
       setTouched(false);
       setError('');
     }
   }, [open]);
   useEffect(() => {
-    if (!touched) setV((s) => ({ ...s, username: suggestUsername(s.first_name, s.last_name) ? `dr.${suggestUsername(s.first_name, s.last_name)}`.slice(0, 32) : '' }));
+    if (!touched) setV((s) => ({ ...s, username: suggestUsername(s.first_name, s.last_name) }));
   }, [v.first_name, v.last_name, touched]);
   const set = (k) => (e) => setV((s) => ({ ...s, [k]: e?.target ? e.target.value : e }));
   const valid = USERNAME_RE.test(v.username);
@@ -555,17 +553,11 @@ function AddProvider({ open, onClose, onCreated }) {
       }
     >
       <div className="flex flex-col gap-4">
-        <div className="grid grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] gap-3">
-          <Select label={t('profile.title')} value={v.title} onChange={set('title')}>
-            {TITLES.map((x) => (
-              <option key={x} value={x}>
-                {x || '—'}
-              </option>
-            ))}
-          </Select>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Input label={t('profile.firstName')} value={v.first_name} onChange={set('first_name')} autoFocus />
           <Input label={t('profile.lastName')} value={v.last_name} onChange={set('last_name')} />
         </div>
+        <Input label={t('profile.businessName')} optional value={v.business_name} onChange={set('business_name')} placeholder={t('profile.businessNamePh')} />
         <Input
           label={t('auth.username')}
           value={v.username}
