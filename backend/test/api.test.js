@@ -767,11 +767,18 @@ test('native push: phones register; Apple and Firebase are called when their key
     assert.ok(call, 'APNs was called');
     assert.equal(call.headers['apns-topic'], 'com.orthena.app');
     assert.equal(call.headers.authorization.split('.').length, 3); // bearer <JWT>
-    assert.equal(call.body.aps.alert.title, 'Yeni randevu');
+    // Generic: no names, times or titles go through Apple or Google.
+    assert.equal(call.body.aps.alert.title, 'Orthena');
+    assert.equal(call.body.aps.alert.body, 'Yeni bir bildiriminiz var.');
+    assert.match(call.body.url, /^\/calendar\?appointment=/);
     assert.equal(fcmCalls[0].url, '/v1/projects/orthena-test/messages:send');
     assert.equal(fcmCalls[0].auth, 'Bearer fcm-access');
     assert.equal(fcmCalls[0].body.message.token, 'android-token-1');
-    assert.equal(fcmCalls[0].body.message.notification.title, 'Yeni randevu');
+    assert.equal(fcmCalls[0].body.message.notification.title, 'Orthena');
+    for (const payload of [call.body, fcmCalls[0].body]) {
+      const text = JSON.stringify(payload);
+      for (const secret of ['Ders', 'Elif', 'Yıldız', 'Can']) assert.ok(!text.includes(secret), `"${secret}" leaked into a push: ${text}`);
+    }
     // A token Apple says is gone is forgotten.
     assert.equal(getDb().prepare("SELECT COUNT(*) AS c FROM push_tokens WHERE token = 'gone-token'").get().c, 0);
   } finally {

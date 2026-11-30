@@ -16,47 +16,76 @@ different, the idea is the same — and the consoles explain each field.
 | App ids | `com.orthena.app`, `com.orthena.pro` (permanent) | the same bundle ids |
 
 **Order that saves time:**
-1. A public address for the server (reviewers can't use Tailscale) — step 1.
+1. The production server in Turkey (reviewers and users can't reach QuarcNet) — step 1.
 2. Open both developer accounts (identity checks can take days) — steps 2 and 5.
 3. Push notification keys — steps 3 and 6.
 4. Tag a release; upload; start Google's 14-day test early, it's the longest wait.
 
 ---
 
-## 1. A public server address
+## 1. The production server (a cloud server in Turkey)
 
-The phone apps have the server address built in, and store reviewers (and real users) must
-reach it from the internet. The QuarcNet address works only inside Tailscale, so the store
-builds need a public one. The simplest way that keeps the server on QuarcNet:
+Two separate environments, each with its own database:
 
-**A domain + Cloudflare Tunnel** (free; no ports opened on the home network):
+| | QuarcNet | Production |
+|---|---|---|
+| What for | your own testing | real users, store reviewers |
+| Reachable | only inside Tailscale — **never public** | from the internet |
+| Address | `https://quarcnet0.tail84500c.ts.net:4011` | `https://app.orthena.app` |
+| Used by | the web app in your browser, test builds | the store apps, GitHub releases, the desktop app |
 
-1. Buy a domain at any registrar. When checked (Nov 2026) `orthena.app`, `orthena.io`,
-   `getorthena.com` and `orthena.com.tr` were free; `orthena.com` was taken.
-2. Add the domain to Cloudflare (free plan) and switch the registrar's name servers to the two
-   Cloudflare gives you.
-3. Cloudflare dashboard → **Zero Trust → Networks → Tunnels → Create a tunnel** (cloudflared),
-   name it `orthena`, and run the install command it shows **on QuarcNet**
-   (`sudo cloudflared service install <token>`).
-4. In the tunnel, **Public hostname**: subdomain `app`, domain `orthena.app`, service
-   **HTTPS** `localhost:4011`. Under *Additional application settings → TLS*, set
-   **Origin Server Name** to `quarcnet0.tail84500c.ts.net` (so the Tailscale certificate is
-   accepted).
-5. On QuarcNet, in `Orthena/.env`: `PUBLIC_URL=https://app.orthena.app`, then
-   `docker compose up -d backend`. (nginx already takes the visitor's real address from the
-   tunnel, so the per-visitor sign-up limits keep working.)
-6. GitHub → the repository → **Settings → Secrets and variables → Actions → Variables** →
-   `SERVER_URL` = `https://app.orthena.app`. Every release built after this talks to it.
+Production runs on a small Linux server rented in Turkey, with exactly the same Docker setup as
+QuarcNet. Keeping the database in Turkey keeps KVKK simple: the data is not transferred abroad.
 
-Also set up **email** now (`SMTP_*` and `MAIL_FROM` in `.env`, see the README): real people
-can't confirm their sign-up or reset a password without it. With your own domain, the SMTP
-service gives you DNS records (SPF, DKIM) to add in Cloudflare so the mails don't land in spam.
+**What to rent** (any Turkish provider; compare a few, e.g. Natro, Turhost, Radore,
+Netinternet, Veridyen, Bulutistan):
+- a **VPS / cloud server** (KVM), **Ubuntu 24.04**, in an **Istanbul / Turkey data centre**
+- **2 vCPU, 4 GB RAM, 40 GB+ SSD**, one public **IPv4** address
+- root or sudo SSH access; **snapshots / automatic backups** offered (nice to have)
+- ask for their **KVKK data-processing agreement** (veri işleyen sözleşmesi): the provider stores
+  your users' data on your behalf. Reputable Turkish hosts have one ready.
 
-Check: `bash check.sh`, then open `https://app.orthena.app` from a phone **without** Tailscale.
+**Steps:**
+1. **Domain:** buy `orthena.app` (any registrar; `.app` always uses HTTPS, which suits us). In its
+   DNS, add an **A record**: `app` → the server's IPv4 address. Don't add an AAAA (IPv6) record.
+2. **On the server** (SSH in as your user):
+   ```bash
+   sudo apt-get install -y git
+   git clone https://github.com/zekicandemiralay/Orthena.git ~/Orthena
+   cd ~/Orthena
+   sudo bash cloud/setup.sh app.orthena.app you@example.com
+   ```
+   [cloud/setup.sh](cloud/setup.sh) installs updates (and automatic security updates), Docker, a
+   firewall (only SSH, 80, 443), fail2ban, a free Let's Encrypt certificate that renews itself,
+   creates `.env` with fresh secrets, starts Orthena and runs `check.sh`. It prints the admin's
+   one-time password at the end.
+3. **Copy `.env`** into your password manager (it holds the keys that open the backups).
+4. **Email** — sign-up and password-reset codes. Options, in KVKK order:
+   - your hosting provider's own **email / SMTP service** (stays in Turkey), or
+   - **Brevo** (France; 300 emails a day free) — a transfer abroad, see the note below.
 
-> If QuarcNet is off, the apps can't sync (they keep working offline and catch up later). For
-> a service people rely on, a small VPS (e.g. Hetzner, ~€5/month) with the same Docker setup is
-> the sturdier home; the steps stay the same, with a real certificate instead of the tunnel.
+   Put `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` and
+   `MAIL_FROM="Orthena <no-reply@orthena.app>"` into `.env`, add the SPF/DKIM DNS records the
+   service gives you, then `docker compose up -d backend`. A mailbox like `support@orthena.app`
+   for the store listings usually comes from the same provider.
+5. **Backups on QuarcNet:** the server keeps nightly encrypted backups; QuarcNet fetches a copy
+   every night by connecting *out* to the server (QuarcNet stays closed). See
+   [cloud/pull-backups.sh](cloud/pull-backups.sh) for the two one-time commands and the cron line.
+6. **GitHub** → repository → **Settings → Secrets and variables → Actions → Variables** →
+   `SERVER_URL` = `https://app.orthena.app`. Every release built after this talks to production.
+7. Open `https://app.orthena.app`, sign in as the admin, accept the texts, set up the profile, and
+   in **Settings → Administration → KVKK** fill in the data controller (you).
+
+**Day to day:** `cd ~/Orthena && bash deploy.sh` after an update, `bash check.sh` to look
+around, `bash backup.sh` for an extra backup. The server installs security updates by itself;
+reboot it now and then when `/var/run/reboot-required` exists (Orthena starts again by itself).
+
+**KVKK and services abroad.** The database stays in Turkey. Push notifications go through Apple
+and Google, but they carry no names, times or texts — only the phone's push address and "You
+have a new update"; the details come from the server when the app opens. An email service abroad (e.g. Brevo) is a transfer of personal data
+abroad (email address, the code): under KVKK art. 9 that means signing the Board's standard
+contract with the provider and notifying the Board within 5 working days — or using a Turkish
+SMTP service instead. A short talk with a KVKK lawyer before launch is worth it.
 
 ---
 

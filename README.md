@@ -42,7 +42,19 @@ dates of birth, no health data: the terms tell providers not to enter special-ca
 
 ---
 
-## Part 1 — The server (QuarcNet, for testing)
+## Part 1 — The servers
+
+Two environments, each with its own database:
+
+- **QuarcNet** — your private test server, only inside Tailscale (never opened to the internet).
+  Set up as below.
+- **Production** — a small cloud server in Turkey that real users and the store apps talk to,
+  `https://app.orthena.app`. One script sets it up: `sudo bash cloud/setup.sh app.orthena.app
+  you@example.com` (details in [PUBLISHING.md](PUBLISHING.md) §1). Its encrypted backups are
+  copied to QuarcNet every night by [cloud/pull-backups.sh](cloud/pull-backups.sh), which
+  connects out from QuarcNet.
+
+### QuarcNet (testing)
 
 Docker + the Tailscale certificate, like the other Quarc apps, but its own project, volume and
 network. HTTPS on port **4011**.
@@ -142,7 +154,9 @@ and `docker compose up -d backend`: older apps show **Update required**.
 **Notifications.** Allow them when asked. iPhone apps get them through Apple's push service when
 `APNS_*` are set; Android apps through Firebase when it is configured, otherwise the app checks
 in the background about every 15 minutes (and instantly while open); browsers and the desktop
-app get Web Push / native notifications instantly.
+app get Web Push / native notifications instantly. What goes through Apple and Google is only
+"Orthena — You have a new update": no names, times or texts; the app shows the details from
+this server when it opens.
 
 ---
 

@@ -8,12 +8,14 @@
 //            for news in the background every ~15 minutes instead.
 //
 // Both are optional and best effort: a push failing never affects the change
-// that caused it. Tokens the services report as gone are removed.
+// that caused it. Tokens the services report as gone are removed. The pushes
+// are generic ("You have a new update"): personal data never goes through
+// Apple or Google; the app shows the details from this server when opened.
 
 const crypto = require('crypto');
 const http2 = require('http2');
 const { getDb } = require('../db');
-const { render } = require('./messages');
+const { generic } = require('./messages');
 
 const b64url = (buf) => Buffer.from(buf).toString('base64url');
 const nowSecs = () => Math.floor(Date.now() / 1000);
@@ -168,8 +170,9 @@ async function sendNative(notification) {
     const db = getDb();
     const tokens = db.prepare('SELECT * FROM push_tokens WHERE account_id = ?').all(notification.recipient_id);
     if (!tokens.length) return;
-    const account = db.prepare('SELECT lang, tz FROM accounts WHERE id = ?').get(notification.recipient_id) || {};
-    const msg = render(notification, { lang: account.lang === 'en' ? 'en' : 'tr', tz: account.tz });
+    const account = db.prepare('SELECT lang, kind FROM accounts WHERE id = ?').get(notification.recipient_id) || {};
+    // Apple and Google see only "you have an update": no names, times or texts.
+    const msg = generic(notification, { lang: account.lang === 'en' ? 'en' : 'tr', kind: account.kind });
     for (const t of tokens) {
       if (!enabledFor(t.platform)) continue;
       const result = t.platform === 'ios' ? await sendApns(t.token, t.app, msg) : await sendFcm(t.token, msg);

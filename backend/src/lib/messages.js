@@ -113,6 +113,27 @@ function render(notification, { lang = 'tr', tz } = {}) {
   };
 }
 
+// What goes through Apple's and Google's push services: no names, times or
+// texts — those stay on this server and show when the app opens. (Web Push is
+// end-to-end encrypted, so it may carry the full text; see webPush.js.)
+const GENERIC = {
+  tr: { normal: 'Yeni bir bildiriminiz var.', important: 'Önemli bir bildiriminiz var.' },
+  en: { normal: 'You have a new update.', important: 'You have an important update.' },
+};
+
+/** { title, body, url, important } without any personal data, for APNs / FCM. */
+function generic(notification, { lang = 'tr', kind } = {}) {
+  const p = typeof notification.params === 'string' ? safeParse(notification.params) : notification.params || {};
+  const important = notification.priority === 'high';
+  const G = GENERIC[lang] || GENERIC.tr;
+  return {
+    title: kind === 'provider' ? 'Orthena Pro' : 'Orthena',
+    body: important ? G.important : G.normal,
+    url: urlFor(notification, p), // random ids only, meaningless outside the app
+    important,
+  };
+}
+
 function urlFor(n, p) {
   if (p.appointment_id) return `/calendar?appointment=${encodeURIComponent(p.appointment_id)}`;
   if (n.kind === 'link_request') return '/';
@@ -129,4 +150,4 @@ function safeParse(t) {
   }
 }
 
-module.exports = { render };
+module.exports = { render, generic };

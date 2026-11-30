@@ -31,8 +31,14 @@ Tauri 2 desktop = Orthena Pro). Port **4011** (backend 3011, dev 3911, e2e 39921
 - **Separate from the Quarc apps**: own cookie `orthena_session` (never `token`), own `APP_SECRET`, own Docker
   project/volume/network. Don't touch `Quarc_Store` or the other Quarc folders.
 - **Turkish is the default language**; English only when chosen (`settings.language === 'en'`).
-- Personal developer accounts on both stores; the store reviewers need a **public server** (Cloudflare Tunnel or a
-  VPS, PUBLISHING.md §1) — the QuarcNet/Tailscale address is for testing only.
+- Personal developer accounts on both stores.
+- **QuarcNet is private test only — never opened to the internet** (no tunnel, no port forwarding). Production runs on a
+  **VPS in Turkey** (KVKK: data stays in Turkey), set up by `cloud/setup.sh` (Docker, ufw, fail2ban, Let's Encrypt via
+  certbot standalone + deploy hook → `/etc/orthena/certs`, nginx unchanged). Backups reach QuarcNet by
+  `cloud/pull-backups.sh` (QuarcNet connects OUT over SSH). Repo variable `SERVER_URL` = production for releases.
+- **Generic native pushes**: APNs / FCM carry only "Orthena(/Pro): Yeni bir bildiriminiz var." (`messages.js generic`) —
+  never names, times or texts; details come from our server when the app opens. Web Push (end-to-end encrypted),
+  SSE and the Android feed poll (our own server) may carry the full text. The test checks nothing leaks.
 
 ## How it works (the parts that are easy to break)
 
@@ -63,7 +69,8 @@ Tauri 2 desktop = Orthena Pro). Port **4011** (backend 3011, dev 3911, e2e 39921
 - **Clock skew**: use `serverNow()/serverIso()` for synced timestamps, never `new Date().toISOString()`.
 - Weather: Open-Meteo + OpenStreetMap from the device, coordinates rounded to 2 decimals (the store privacy forms
   say "approximate location", the notice says so too — keep them in step).
-- nginx trusts `CF-Connecting-IP` only from 127.0.0.1 / Docker (tunnel), so per-IP limits count real visitors.
+- Per-IP limits rely on Docker passing the client's IPv4 address: production has no AAAA record (IPv6 visitors would
+  arrive through docker-proxy as one internal address). nginx trusts no forwarded-IP headers.
 
 ## Gotchas
 

@@ -34,7 +34,7 @@ Orthena sağlık verisi gibi özel nitelikli kişisel veriler için tasarlanmam�
 Hesabınızın açılması ve yönetimi, randevuların planlanması ve hatırlatılması, bildirimlerin iletilmesi, hesabınızla ilgili e-postaların (doğrulama, şifre sıfırlama) gönderilmesi, bilgi güvenliğinin sağlanması ve hukuki yükümlülüklerin yerine getirilmesi. Hukuki sebepler: sözleşmenin kurulması ve ifası (KVKK m.5/2-c), hukuki yükümlülük (m.5/2-ç) ve meşru menfaat (m.5/2-f; örneğin güvenlik kayıtları).
 
 ## Aktarım
-Verileriniz yalnızca bağlı olduğunuz hizmet verenlerle (sizi ilgilendiren kısmı), hizmetin çalışması için gereken hizmet sağlayıcılarla (sunucu barındırma, e-posta gönderimi, bildirim servisleri) veri işleyen sıfatıyla ve yasal zorunluluk hâlinde yetkili kurumlarla paylaşılır. Bir hizmet sağlayıcı yurt dışındaysa aktarım KVKK m.9'a uygun olarak (örneğin standart sözleşme ile) yapılır. Verileriniz satılmaz ve reklam için kullanılmaz.
+Verileriniz yalnızca bağlı olduğunuz hizmet verenlerle (sizi ilgilendiren kısmı), hizmetin çalışması için gereken hizmet sağlayıcılarla (sunucu barındırma, e-posta gönderimi, bildirim servisleri) veri işleyen sıfatıyla ve yasal zorunluluk hâlinde yetkili kurumlarla paylaşılır. Bir hizmet sağlayıcı yurt dışındaysa aktarım KVKK m.9'a uygun olarak (örneğin standart sözleşme ile) yapılır. Verileriniz satılmaz ve reklam için kullanılmaz. Telefonunuza Apple ve Google'ın bildirim servisleri üzerinden giden anlık bildirimler içerik taşımaz: isim, saat ya da metin yoktur, yalnızca cihazınızın bildirim adresi ve “Yeni bir bildiriminiz var” iletilir; ayrıntılar uygulamayı açtığınızda doğrudan sunucumuzdan gelir.
 
 ## Toplama yöntemi
 Veriler, sizin veya hizmet verenin uygulamaya girdiği bilgilerle elektronik ortamda toplanır.
@@ -72,7 +72,7 @@ Orthena is not designed for special categories of personal data such as health d
 Creating and running your account, scheduling appointments and reminders, delivering notifications, sending account emails (verification, password reset), keeping the service secure and meeting legal obligations. Legal grounds: entering into and performing a contract (KVKK art. 5/2-c), legal obligations (art. 5/2-ç) and legitimate interest (art. 5/2-f, e.g. security records).
 
 ## Transfers
-Your data is shared only with the providers you are connected to (what concerns you), with the service providers needed to run the service (hosting, email delivery, notification services) as data processors, and with authorities where the law requires it. Where a service provider is abroad, the transfer follows KVKK art. 9 (e.g. standard contractual clauses). Your data is never sold or used for advertising.
+Your data is shared only with the providers you are connected to (what concerns you), with the service providers needed to run the service (hosting, email delivery, notification services) as data processors, and with authorities where the law requires it. Where a service provider is abroad, the transfer follows KVKK art. 9 (e.g. standard contractual clauses). Your data is never sold or used for advertising. Push notifications sent to your phone through Apple's and Google's notification services carry no content: no names, times or texts, only your device's push address and “You have a new update”; the details come straight from our server when you open the app.
 
 ## How it is collected
 Electronically, from what you or a provider enter into the app.

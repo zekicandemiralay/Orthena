@@ -2,6 +2,14 @@
 # Its own Docker project, volume and network: nothing is shared with other apps
 # on the same machine.
 
+# Container logs are kept small (3 × 10 MB per service), or they would slowly
+# fill the disk of a small server.
+x-logging: &logs
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '3'
+
 services:
   backend:
     build:
@@ -56,6 +64,7 @@ services:
       - BACKUP_KEEP_DAYS=${BACKUP_KEEP_DAYS:-30}
       - AUDIT_KEEP_DAYS=${AUDIT_KEEP_DAYS:-730}
     restart: unless-stopped
+    logging: *logs
     networks:
       - orthena
 
@@ -72,6 +81,7 @@ services:
     depends_on:
       - backend
     restart: unless-stopped
+    logging: *logs
     networks:
       - orthena
 
