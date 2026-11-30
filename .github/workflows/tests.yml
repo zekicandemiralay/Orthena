@@ -1,0 +1,88 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # The release workflow runs these first: no release from a failing build.
+  workflow_call:
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Backend (API, permissions, sync merge, KVKK, audit, backups)
+        working-directory: backend
+        run: npm ci && npm test
+
+      - name: Frontend (payments, i18n, sync engine against the real backend)
+        working-directory: frontend
+        run: npm ci && npm test
+
+      - name: Build
+        working-directory: frontend
+        run: npm run build
+
+      - name: Browser end-to-end (provider + client in headless Chrome)
+        working-directory: tests
+        env:
+          CHROME: /usr/bin/google-chrome
+        run: npm ci && npm test
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-screenshots
+          path: tests/out/
+
+  # The server images exactly as deploy.sh builds them, started together:
+  # nginx config valid, the API answers through it, an encrypted backup works.
+  docker:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compose file is valid
+        env:
+          APP_SECRET: ci-only-secret
+        run: docker compose config -q
+
+      - name: Build images
+        run: |
+          docker build -t qa-backend backend
+          docker build -t qa-frontend frontend
+
+      - name: Start backend + nginx (self-signed certificate)
+        run: |
+          mkdir certs
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=quarcnet0.tail84500c.ts.net" \
+            -keyout certs/quarcnet0.tail84500c.ts.net.key -out certs/quarcnet0.tail84500c.ts.net.crt
+          docker network create qa
+          docker run -d --name backend --network qa -e APP_SECRET=ci-only-secret -e ADMIN_PASSWORD=ci-admin-pass-1 \
+            -e BACKUP_KEY="$(openssl rand -base64 32)" -e BACKUP_DIR=/app/backups qa-backend
+          docker run -d --name frontend --network qa -p 4011:443 -v "$PWD/certs:/etc/nginx/ssl:ro" qa-frontend
+          docker exec frontend nginx -t
+
+      - name: Answers through nginx
+        run: |
+          for i in $(seq 1 30); do curl -skf https://localhost:4011/api/health && break; sleep 1; done
+          curl -skf https://localhost:4011/ | grep -q '<div id="root">'
+          test "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost:4011/api/sync/pull)" = 401
+          test "$(curl -sk -o /dev/null -w '%{http_version}' --http2 https://localhost:4011/)" = 2
+          curl -skf https://localhost:4011/api/privacy/texts | grep -q 'KVKK'
+
+      - name: Encrypted backup inside the container
+        run: |
+          docker exec backend node src/tools/backupTool.js backup
+          docker exec backend sh -c 'f=$(ls /app/backups/manual-*.db.enc) && head -c 4 "$f" | grep -q QAB1 && node src/tools/backupTool.js decrypt "$f" /tmp/plain.db && head -c 15 /tmp/plain.db | grep -q "SQLite format 3"'
+
+      - name: Logs
+        if: always()
+        run: |
+          docker logs backend || true
+          docker logs frontend || true

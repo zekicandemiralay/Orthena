@@ -1,0 +1,51 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-neutral-50 text-neutral-900 antialiased dark:bg-neutral-950 dark:text-neutral-100;
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+  font-feature-settings: 'cv11', 'ss01';
+}
+
+/* Native date/time pickers readable in dark mode */
+.dark input[type='date'],
+.dark input[type='time'],
+.dark select {
+  color-scheme: dark;
+}
+
+* {
+  scrollbar-width: thin;
+}
+
+/* A cancelled appointment in the time grid: still there (its notes matter), clearly not happening. */
+.appt-cancelled {
+  background: repeating-linear-gradient(135deg, rgba(225, 29, 72, 0.1) 0 6px, rgba(225, 29, 72, 0.18) 6px 12px);
+  border: 1px dashed rgba(225, 29, 72, 0.55);
+}
+
+/* Printing an activation QR: only the card. */
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  .print-area,
+  .print-area * {
+    visibility: visible !important;
+  }
+  .print-area {
+    position: fixed;
+    inset: 0;
+    padding: 2cm;
+    background: white;
+    color: black;
+  }
+}

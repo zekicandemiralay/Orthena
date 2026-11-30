@@ -1,0 +1,22 @@
+{
+  "name": "orthena-android",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "web": "cd ../frontend && cross-env VITE_API_URL=https://quarcnet0.tail84500c.ts.net:4011 npm run build && cd ../mobile && node scripts/copy-web.cjs",
+    "build": "npx cap sync android",
+    "open": "npx cap open android",
+    "icons": "npx capacitor-assets generate --android --iconBackgroundColor \"#ffffff\" --iconBackgroundColorDark \"#0c1114\" --splashBackgroundColor \"#ffffff\" --splashBackgroundColorDark \"#0c1114\""
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/app": "^6.0.0",
+    "@capacitor/core": "^6.0.0",
+    "@capacitor/geolocation": "^6.1.1",
+    "@capacitor/local-notifications": "^6.1.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^6.0.0"
+  }
+}

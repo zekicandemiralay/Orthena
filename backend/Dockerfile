@@ -1,0 +1,11 @@
+FROM node:20-alpine
+WORKDIR /app
+# better-sqlite3 may have no prebuilt binary for this Node/musl combination;
+# the toolchain lets npm compile it from source as a fallback.
+RUN apk add --no-cache python3 make g++
+# Exactly the versions in the lockfile (the ones the tests ran with).
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
+COPY src ./src
+EXPOSE 3011
+CMD ["node", "src/index.js"]

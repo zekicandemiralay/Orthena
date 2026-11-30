@@ -1,0 +1,15 @@
+{
+  "appId": "com.orthena.app",
+  "appName": "Orthena",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#ffffff"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_notify",
+      "iconColor": "#0d9488"
+    }
+  }
+}
