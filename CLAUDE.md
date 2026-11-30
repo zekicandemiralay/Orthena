@@ -1,105 +1,110 @@
 # Orthena — notes for Claude sessions
 
-Provider ↔ client appointments, plan and payment plans. Quarc suite conventions (Express + better-sqlite3,
-React + Vite + Tailwind + Dexie + zustand + i18next en/tr, nginx with the Tailscale cert, Capacitor 6 Android, Tauri 2 desktop),
-port **4011** (backend 3011, dev 3911, e2e 39921/44184). See README.md for features and commands.
+A general (non-health) appointment app for any business and its clients. Two apps on one server:
+**Orthena** (clients) and **Orthena Pro** (businesses; "provider" in code). Started from Quarc Appointment's code
+(Express + better-sqlite3, React + Vite + Tailwind + Dexie + zustand + i18next tr/en, nginx, Capacitor 8 Android + iOS,
+Tauri 2 desktop = Orthena Pro). Port **4011** (backend 3011, dev 3911, e2e 39921/44184). Repo
+`zekicandemiralay/Orthena`. README.md = features and commands; PUBLISHING.md = the store steps and texts.
 
 ## Decisions made with the owner (don't re-litigate)
 
-- **Fully separate logins.** Own accounts for providers AND clients — no quarc-auth, no Quarc Store SSO, no
-  `quarcnet-shared` network. Cookie is `orthena_session` (never `token`: that is the shared Quarc cookie on the same
-  host, and cookies don't separate by port). Secret is `APP_SECRET`, never the Quarc `JWT_SECRET`.
-- **First sign-in = username + 6-digit code** (QR carries both). Provider creates clients, admin provider creates
-  providers. Same flow resets a forgotten password. 6 wrong codes kill a code.
-- **Once a client has signed in, ONLY admins reset their password** — not even the creator provider (account
-  takeover). `provider.js mayIssueCode`: non-admins only while `activated_at` is null; admins via
-  `/api/admin/clients/:id/activation` (Administration → Clients) or the client page.
-- **KVKK**: clients consent to the notice + explicit consent before any record is served (`requireConsent` on
-  /api/sync and /api/client → 403 `consent_required` → app shows /consent). Texts in `lib/privacyTexts.js`
-  (bump `DEFAULT_REVISION` when changing them = everyone is asked again); admin's controller details / own texts
-  in `app_settings`. Withdrawing wipes the device's copy. Deletion is a *request* to admins (legal retention).
-- **Notifications without Google**: SSE live, Web Push (VAPID), Android WorkManager poll of `/api/notify/feed`
-  with a device token (~15 min). Firebase only if/when going to Google Play.
-- **Adding an existing client requires the client's approval** (link `pending` → `active`).
-- **Turkish is the default language**; English only when chosen (`settings.language === 'en'`, anything else → tr). Server-rendered push texts default to tr too (`accounts.lang`).
-- Stand-alone: weather is copied from Quarc Calendar (`lib/weather/provider.js`, `codes.js`, `WeatherIcon.jsx`),
-  not shared. Adding the app to Quarc Store / MIGRATION.md is the owner's step — leave `Quarc_Store` alone.
+- **General, no specific business.** Words: Hizmet veren / Müşteri / Konum (EN: provider / client / location;
+  code: provider / client / venue). No health fields, **no T.C. number**, no date of birth — only contact details
+  (`client_profiles`: first/last name, phone, email, address, city, photo). Providers must not enter special-category
+  data (terms). Because of this, KVKK needs only the privacy notice (+ provider terms), no explicit consent.
+- **Two separate apps** (separate store listings, pricing and ads later), not a role switch on the sign-in page:
+  `VITE_APP_ROLE=client|pro` (`lib/appRole.js`); the web build serves both with a Client / Provider switch; the
+  desktop app is always Pro. Wrong-kind sign-in → "use the other app".
+- **Open sign-up for anyone, with spam protection**: proof-of-work puzzle (`lib/pow.js`, `POW_BITS`), honeypot field,
+  per-IP sign-up limit, per-account email limit, unconfirmed accounts deleted after `UNCONFIRMED_DAYS`. Until the
+  email is confirmed an account is not `trusted` (`accounts.js isTrusted`): can't add clients, share a link, or join.
+  Google / Apple sign-in: later (then Sign in with Apple is mandatory on iOS).
+- **Recovery by email code** (`/api/auth/reset/*`). Accounts without a confirmed email (created by a provider):
+  admins reset them, like before. **Once a client has signed in, a provider can never reset their password**
+  (`provider.js mayIssueCode`: non-admins only while `activated_at` is null) — account takeover.
+- **Clients connect through the business's link / QR** (`/j/<token>`, `routes/join.js`, `client.js POST /join`,
+  `links.via_link`), or the provider creates the account (QR + 6-digit code), or adds an existing client by
+  username (client approves: `pending` → `active`). **Clients don't book themselves** in the first version.
+- **Account deletion in the app** (store rule) — `lib/deletion.js`: client → profile blanked, links `removed`,
+  sign-in gone; provider → all their records blanked + tombstoned. Last admin can't delete. Public
+  `/delete-account`, `/privacy`, `/terms`, `/support` pages for the stores.
+- **Separate from the Quarc apps**: own cookie `orthena_session` (never `token`), own `APP_SECRET`, own Docker
+  project/volume/network. Don't touch `Quarc_Store` or the other Quarc folders.
+- **Turkish is the default language**; English only when chosen (`settings.language === 'en'`).
+- Personal developer accounts on both stores; the store reviewers need a **public server** (Cloudflare Tunnel or a
+  VPS, PUBLISHING.md §1) — the QuarcNet/Tailscale address is for testing only.
 
 ## How it works (the parts that are easy to break)
 
 - **The table spec is the contract**: `backend/src/sync/tables.js` defines every synced table (scope / server /
   fields), who receives which rows (`pull`), what each role may change (`writable`, `deletable`, `validate`),
-  tombstoning for rows a user may know of but not see (`redact`), and side effects (`afterWrite` → notifications,
-  `touch` to re-send rows whose visibility changed). The DB schema is generated from it (`db.js`). The client
-  mirrors table names / scope columns in `frontend/src/lib/db.js`.
+  tombstoning (`redact`), side effects (`afterWrite` → notifications, `touch` to re-send rows whose visibility
+  changed). The DB schema is generated from it (`db.js`). The client mirrors table names / scope columns in
+  `frontend/src/lib/db.js`. Deleted rows go out as bare tombstones (`engine.js outRow`).
 - **Field-level LWW**: mutations carry `fields` + `fts` (per-field edit times). Server keeps `fts` per row, clamps
   future timestamps, answers `ok|stale|forbidden|invalid|error` with its row. `seq` is one global counter = the
   pull cursor. `meta.epoch` changes on a fresh DB → clients reset (`sync.js`).
-- **Visibility changes must bump seq** (`ctx.touch`): accepting a link re-sends profile/venues/records; toggling
-  a plan's `shared` re-sends its items (`plan_shared` copy). A pull query can't see "newly visible but old" rows.
-- Client cancel: only `scheduled → cancelled`, only if the **status field's edit time** is before the start
-  (offline cancels count). `cancelled_by/at` are server-set in `beforeSave`.
-- Outbox is ordered by `n` (creation order) so parents (payment plan) push before children (payments).
-- `useSetupStore` (not a per-route live query) decides the /setup redirect: `<Protected>` is reused across
-  routes, so a per-instance query was stale for a moment after saving and bounced the user back to /setup.
-- SSE: `lib/sync.js startEvents` closes the stream on `pagehide` (bfcache kept old streams open → 6-connection
-  HTTP/1.1 limit → page loads hung). nginx serves HTTP/2 (`http2 on;`) for the same reason.
-
-- **Audit log** (`lib/audit.js`): every synced change (table + field NAMES, never values) from `engine.js
-  auditChange`, record views reported by the app (`lib/auditViews.js` queue → `/api/audit/views`, only for
-  active-link clients), sign-ins, resets, consent, admin actions. Clients see others' entries (Privacy →
-  "who accessed my records"). New action → add its text to `audit.action.*` (the i18n test scans the backend).
-- **Errors carry a `code`** (`errors.*` in i18n, `lib/errors.js errorText`); never show the server's English
-  `error`. New code → add `errors.<code>` (the i18n test scans the backend for `code: '...'`).
-- **Clock skew**: pull/push answers carry `now`; `lib/clock.js` keeps the offset; `data.js stamp()` and other
-  synced timestamps use `serverNow()/serverIso()` — don't write `new Date().toISOString()` into synced rows.
-- **Background jobs** (`index.js`, only when run as main): `lib/maintenance.js prune` daily (sessions,
-  orphan tokens, notifications → tombstones, audit > AUDIT_KEEP_DAYS), `lib/jobs.js` providers' morning summary
-  (`accounts.summary_time`, default 07:30, tz from prefs), `lib/backup.js` nightly AES-256-GCM backups with
-  `BACKUP_KEY` ("QAB1" format; `src/tools/backupTool.js` backup/restore/decrypt). No key = no nightly backup.
-- Providers' before-appointment reminders: `settings.providerReminders` (device), same code path as clients'
-  (`notifications.js upcoming()` by role).
+- **Visibility changes must bump seq** (`ctx.touch`, `lib/links.js revealLinked`): a new active link re-sends
+  profile/venues/records. Providers still pull `removed` links' client profiles so the tombstone reaches them.
+- Client cancel: only `scheduled → cancelled`, only if the **status field's edit time** is before the start.
+- **First-run setup**: `useSetupStore` decides the /setup redirect: client → `client_profiles.completed_at`,
+  provider → `provider_profiles.completed_at` (so a self-signed-up business is asked for its first location).
+- **Consent gate**: `requireConsent` on /api/sync etc. for both kinds → 403 `consent_required` → /consent. Sign-up
+  records the consent with the account. Texts: `lib/privacyTexts.js` (bump `DEFAULT_REVISION` = everyone asked
+  again); admin's own controller details / texts in `app_settings`.
+- **Email**: `lib/mailer.js` (nodemailer; no SMTP → the mail is printed `[mail] (no SMTP configured) to …` and kept in
+  `outbox` — tests read the codes from there), `lib/emailCodes.js` (cooldown, daily cap, 6 attempts).
+- **Push**: SSE live; Web Push (VAPID); native `lib/push.js` APNs (ES256 JWT, http2) + FCM v1 (service account),
+  tokens via `POST /api/notify/push-token` (`push_tokens`); Android also polls `/api/notify/feed` (WorkManager).
+- **Audit log** (`lib/audit.js`): synced changes (table + field NAMES), record views, sign-ins, resets, consent,
+  sign-ups, deletions, joins. New action → add `audit.action.*` (the i18n test scans the backend).
+- **Errors carry a `code`** (`errors.*` in i18n); never show the server's English `error`. New code → add
+  `errors.<code>` (the i18n test scans the backend for `code: '...'`).
+- **Clock skew**: use `serverNow()/serverIso()` for synced timestamps, never `new Date().toISOString()`.
+- Weather: Open-Meteo + OpenStreetMap from the device, coordinates rounded to 2 decimals (the store privacy forms
+  say "approximate location", the notice says so too — keep them in step).
+- nginx trusts `CF-Connecting-IP` only from 127.0.0.1 / Docker (tunnel), so per-IP limits count real visitors.
 
 ## Gotchas
 
-- **Never `window.confirm`/`alert`** — use `ask()` from `store/uiStore.js` (ConfirmDialog; supports a text input).
-- Every dialog must be the `Modal` from `ui.jsx`: it registers in a stack so Android's back button closes the
-  top one (`closeTopModal`). A hand-made overlay would be skipped by Back.
-- "Today" in a component: `useToday()` (hooks.js) — the desktop app runs for days; a `useMemo` date goes stale.
-- Python/heredoc edits from the Bash tool can turn `\\` into `\` (a regex `\b` became a backspace once):
-  write scripts to a file with the Write tool first.
-- Grids that hold the weather card's hour strip need `grid-cols-1` / `minmax(0,…)` columns, or the page scrolls
-  sideways on phones (the e2e `noSideways` check catches it).
-- Phone toasts are at the TOP (bottom ones covered the note box of an open sheet).
+- **Never `window.confirm`/`alert`** — `ask()` from `store/uiStore.js`. Every dialog is the `Modal` from `ui.jsx`
+  (Android Back closes the top one).
+- "Today" in a component: `useToday()`. Phone toasts are at the TOP.
+- Tailwind arbitrary values can't contain spaces: safe areas are `var(--safe-area-inset-X, env(safe-area-inset-X, 0px))`
+  (Capacitor 8 SystemBars `insetsHandling: css` sets the variables on Android).
+- Python/heredoc edits from the Bash tool can turn `\\` into `\`: write scripts to a file with the Write tool first.
 - Proton Drive may create `File (# Name clash … #)` copies when a write races its sync — check after big edits.
-- e2e: `waitUntil: 'load'` (never `networkidle0` — the SSE stream never idles); `waitText` is case-insensitive
-  (CSS uppercase) — but Turkish `ı/İ` don't round-trip through `toLowerCase`, so match non-uppercased text.
+  Build Android / desktop in a copy outside Proton Drive (scratchpad), `sdk.dir` with forward slashes.
+- e2e: `waitUntil: 'load'` (never `networkidle0`, SSE never idles); `waitText` is case-insensitive; `click()` waits
+  for sliding sheets to stand still. Turkish `ı/İ` don't round-trip through `toLowerCase`.
+- iOS icon must have no alpha (`branding/icons.mjs` writes it as RGB PNG).
 
 ## Tests
 
-`cd backend && npm test` (32) · `cd frontend && npm test` (50) · `cd frontend && npm run build && cd ../tests &&
-npm test` (24 browser checks incl. a provider on a 360 px phone; screenshots in `tests/out` or `$E2E_OUT`;
-`E2E_DEBUG=1` shows server output). CI also builds both Docker images and runs them together (`tests.yml`
-job `docker`); `release.yml` runs `tests.yml` first (workflow_call). Dockerfiles use `npm ci` (lockfiles).
+`cd backend && npm test` (39) · `cd frontend && npm test` (49) · `cd frontend && npm run build && cd ../tests &&
+npm test` (30 browser checks; `STORE_SHOTS=1` adds the store screenshots; `E2E_DEBUG=1` shows server output).
+CI `tests.yml`: unit + e2e, both Docker images together, both Android apps built. `release.yml` runs it first.
+
+## Mobile, desktop, releases
+
+- `mobile/`: Capacitor 8.6.3 (target SDK 36). `scripts/build-web.cjs <client|pro> <github|play|appstore>` builds the
+  web app into `www/` for `SERVER_URL`. Android flavors app (client `com.orthena.app` / pro `com.orthena.pro`) ×
+  channel (github: self-updater + REQUEST_INSTALL_PACKAGES; play: none). No exact alarms (Play policy).
+- iOS: one project; Pro = `PRODUCT_BUNDLE_IDENTIFIER=com.orthena.pro ORTHENA_DISPLAY_NAME="Orthena Pro"` + icon/splash
+  from `branding/ios-pro` at build time (release.yml). Entitlement aps-environment production; iPhone only.
+- Signing key: `mobile/orthena.keystore` (alias `orthena`), password `mobile/keystore-password.txt`, both
+  git-ignored; secrets `KEYSTORE_BASE64` / `KEYSTORE_PASSWORD`. It is the Play **upload key**. Never regenerate it.
+  Never print or commit the password.
+- `desktop/` (Tauri 2, Orthena Pro) opens the server's page; `scripts/configure.cjs` writes the URL and the
+  capability scope from `SERVER_URL`. Close = hide to tray.
+- Release = push a `v*` tag: tests → desktop (4 targets) + Android APK/AAB per app + iOS (TestFlight upload when the
+  App Store Connect secrets exist) → one GitHub release. Repo variable `SERVER_URL` = the server the apps use.
+- Updates: GitHub builds update themselves (`lib/updates.js`); store builds don't (`CHANNEL`). "Update required"
+  from this server's `MIN_APP_VERSION`.
 
 ## Not done / next
 
-- Desktop autostart with the system (tauri-plugin-autostart), so the tray app is always there for alerts.
-- iOS native app; Android App Links (the QR's https link opening the installed app directly) — needs a real
-  domain on port 443 for assetlinks. Today the in-app scanner reads the QR.
-- Venue location for the weather (it uses the device's / chosen place).
-- Firebase push for instant Android notifications when going to Google Play.
-
-## Desktop and releases
-
-- `desktop/` (Tauri 2) opens the SERVER's page (like Quarc Calendar), not a bundled copy. `capabilities/default.json`
-  grants `notification:default` + `shell:allow-open` to `https://quarcnet0.tail84500c.ts.net:4011/*` only. Close =
-  hide to tray (`main.rs` `CloseRequested` → `prevent_close`); single-instance plugin brings it forward.
-  The page detects it via `window.__TAURI__` (`lib/native.js desktop()`, `openExternal`); notifications go through
-  `__TAURI__.notification` (no Web Push in WebView2). Local builds: put `CARGO_TARGET_DIR` outside Proton Drive.
-- Android signing key: `mobile/orthena.keystore`, password `mobile/keystore-password.txt` (git-ignored),
-  repo secrets `KEYSTORE_BASE64` / `KEYSTORE_PASSWORD`. Never regenerate it.
-- **Updates** (`lib/updates.js`, `components/Updates.jsx`): banner + Settings section from GitHub releases/latest (Android: `UpdaterPlugin.java` downloads the APK and opens the installer; desktop: opens the installer/release page). "Update required" comes from this app's OWN server (`GET /api/app` → `MIN_APP_VERSION`), not from Quarc Store — the app stays standalone; fails open when offline.
-- Release = push a `v*` tag; `release.yml` runs all tests, then builds desktop (4 targets) + APK into one release.
-- Backups / server move: `backup.sh` / `restore.sh <file.db.enc>` (also old `backup_*/` folders); MIGRATION.md
-  Step 9c (the owner asked for it there). `.env` must travel separately — it holds `BACKUP_KEY`.
+- Google / Apple sign-in; pricing, subscriptions, ads (PUBLISHING.md §12: Open-Meteo's free API is non-commercial).
+- Client self-booking (free slots, requests).
+- App Links / Universal Links so `/j/<token>` opens the installed app (needs the public domain).
+- Desktop autostart; a location's own place for the weather.

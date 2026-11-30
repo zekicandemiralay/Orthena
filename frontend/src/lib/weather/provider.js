@@ -39,7 +39,9 @@ async function getJson(url, params, fetchImpl = fetch) {
   }
 }
 
-const coords = (lat, lon) => ({ latitude: lat.toFixed(3), longitude: lon.toFixed(3) });
+// Only an approximate position ever leaves the device (2 decimals ≈ 1 km):
+// plenty for a forecast, and the app stores declare "approximate location".
+const coords = (lat, lon) => ({ latitude: lat.toFixed(2), longitude: lon.toFixed(2) });
 const r1 = (v) => Math.round(v * 10) / 10;
 
 /** Hourly lookups are keyed by the absolute hour, so they line up with the calendar whatever the time zones. */
@@ -126,7 +128,7 @@ export async function reverseGeocode(lat, lon, { language = 'en', fetchImpl } = 
   try {
     const a = await getJson(
       REVERSE_URL,
-      { lat: lat.toFixed(4), lon: lon.toFixed(4), format: 'jsonv2', zoom: '14', addressdetails: '1', 'accept-language': language },
+      { lat: lat.toFixed(2), lon: lon.toFixed(2), format: 'jsonv2', zoom: '14', addressdetails: '1', 'accept-language': language },
       fetchImpl
     );
     if (a.error) return null;

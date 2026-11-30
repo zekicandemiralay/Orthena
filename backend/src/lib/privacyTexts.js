@@ -28,7 +28,7 @@ Orthena, işletmelerin ve serbest çalışanların (hizmet verenler) müşterile
 - **Görsel:** profil fotoğrafı (isteğe bağlı)
 - **İşlem güvenliği:** şifrenizin özeti (şifrenin kendisi saklanmaz), giriş kayıtları, cihaz bilgisi, IP adresi, kayıtlarınıza kimin eriştiğine ilişkin kayıtlar
 
-Orthena sağlık verisi gibi özel nitelikli kişisel veriler için tasarlanmamıştır; hizmet verenlerin bu tür verileri uygulamaya girmemesi gerekir. Hava durumu için konumunuz yalnızca cihazınızda kullanılır, sunucuya gönderilmez.
+Orthena sağlık verisi gibi özel nitelikli kişisel veriler için tasarlanmamıştır; hizmet verenlerin bu tür verileri uygulamaya girmemesi gerekir. Hava durumunu göstermek için, izin verirseniz cihazınızın yaklaşık konumu (yaklaşık 1 km hassasiyetle) cihazınızdan doğrudan hava durumu servisine (Open-Meteo) ve yer adı için OpenStreetMap'e gönderilir; Orthena sunucusuna gönderilmez ve saklanmaz. Konum yerine bir şehir de seçebilirsiniz.
 
 ## İşleme amaçları ve hukuki sebepler
 Hesabınızın açılması ve yönetimi, randevuların planlanması ve hatırlatılması, bildirimlerin iletilmesi, hesabınızla ilgili e-postaların (doğrulama, şifre sıfırlama) gönderilmesi, bilgi güvenliğinin sağlanması ve hukuki yükümlülüklerin yerine getirilmesi. Hukuki sebepler: sözleşmenin kurulması ve ifası (KVKK m.5/2-c), hukuki yükümlülük (m.5/2-ç) ve meşru menfaat (m.5/2-f; örneğin güvenlik kayıtları).
@@ -66,7 +66,7 @@ Orthena is an app in which businesses and freelancers (providers) organise appoi
 - **Visual:** profile photo (optional)
 - **Security:** a hash of your password (never the password itself), sign-in records, device information, IP address, records of who accessed your data
 
-Orthena is not designed for special categories of personal data such as health data; providers must not enter such data. For the weather, your location is used only on your device and is never sent to the server.
+Orthena is not designed for special categories of personal data such as health data; providers must not enter such data. To show the weather, if you allow it, your device's approximate location (to about 1 km) is sent from your device directly to the weather service (Open-Meteo) and, for the place name, to OpenStreetMap; it is never sent to or stored by the Orthena server. You can also pick a city instead.
 
 ## Purposes and legal grounds
 Creating and running your account, scheduling appointments and reminders, delivering notifications, sending account emails (verification, password reset), keeping the service secure and meeting legal obligations. Legal grounds: entering into and performing a contract (KVKK art. 5/2-c), legal obligations (art. 5/2-ç) and legitimate interest (art. 5/2-f, e.g. security records).

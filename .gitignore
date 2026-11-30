@@ -14,3 +14,4 @@ mobile/*.keystore
 mobile/keystore-password.txt
 backup_*/
 backups/
+store-screenshots/

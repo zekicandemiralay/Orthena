@@ -34,7 +34,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Kamera, QR kodları taramak için kullanılır (giriş kodu, hizmet verenin bağlantısı). The camera is used to scan QR codes (sign-in codes, a provider's link).</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Konumunuz yalnızca hava durumunu göstermek için kullanılır ve cihazınızdan çıkmaz. Your location is used only to show the weather and never leaves your device.</string>
+	<string>Yaklaşık konumunuz yalnızca hava durumunu göstermek için hava durumu servisine gönderilir, Orthena sunucusuna gönderilmez. Your approximate location is sent only to the weather service to show the weather, never to the Orthena server.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

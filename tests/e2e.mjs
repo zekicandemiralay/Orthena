@@ -4,7 +4,8 @@
 //   cd frontend && npm run build && cd ../tests && npm install && npm test
 //
 // Screenshots go to $E2E_OUT (default: ./out). Ports 39921 / 44184 so nothing
-// collides with a developer's own servers.
+// collides with a developer's own servers. STORE_SHOTS=1 also makes the
+// screenshots for Google Play and the App Store (see the end).
 
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -877,6 +878,180 @@ async function main() {
     delete pages.desktop;
     await ctx.close();
   });
+
+  // ---- store screenshots (STORE_SHOTS=1) ---------------------------------------------------
+  // A week of made-up lessons for a music teacher, then both apps in Turkish and English at the
+  // sizes the stores take: Google Play 1080×1920, App Store (6.9") 1320×2868.
+  // Into $E2E_OUT/store/<play|appstore>/<orthena|orthena-pro>-<tr|en>/.
+
+  if (process.env.STORE_SHOTS) {
+    await check('store screenshots', async () => {
+      const seeded = await doc.evaluate(async () => {
+        const post = (url, body) =>
+          fetch(url, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
+        const id = () => crypto.randomUUID();
+        const pulled = await fetch('/api/sync/pull?since=0', { credentials: 'include' }).then((r) => r.json());
+        const venue = pulled.rows.venues.find((v) => !v.is_deleted).id;
+        const ali = pulled.rows.client_profiles.find((c) => c.first_name === 'Ali' && c.last_name === 'Veli').id;
+        const online = id();
+        await post('/api/sync/push', { mutations: [{ table: 'venues', id: online, fields: { name: 'Online', color: '#7c3aed', sort_order: 1 } }] });
+        const people = [
+          ['zeynep.arslan', 'Zeynep', 'Arslan'],
+          ['mehmet.ozturk', 'Mehmet', 'Öztürk'],
+          ['selin.aydin', 'Selin', 'Aydın'],
+          ['can.yilmaz', 'Can', 'Yılmaz'],
+          ['ece.sahin', 'Ece', 'Şahin'],
+        ];
+        const clients = [ali];
+        for (const [username, first_name, last_name] of people) {
+          const r = await post('/api/provider/clients', { username, first_name, last_name, venue_id: venue });
+          clients.push(r.client_id);
+        }
+        const titles = ['Guitar lesson', 'Piano lesson', 'Trial lesson', 'Music theory', 'Singing lesson'];
+        const slots = [[10, 0, 60], [11, 30, 45], [14, 0, 60], [15, 30, 45], [17, 0, 60]];
+        const mutations = [];
+        const today = new Date();
+        for (let d = 0; d < 7; d++) {
+          for (let s = 0; s < slots.length; s++) {
+            if ((d + s) % 3 === 2) continue; // a few free slots
+            const [h, m, len] = slots[s];
+            const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() + d, h, m);
+            if (d === 1 && (h === 10 || h === 11)) continue; // tomorrow's 10:00 / 11:00 are Ali's already
+            const client = clients[(d * 2 + s) % clients.length];
+            mutations.push({
+              table: 'appointments',
+              id: id(),
+              fields: {
+                client_id: client,
+                venue_id: s === 3 ? online : venue,
+                start: start.toISOString(),
+                end: new Date(start.getTime() + len * 60000).toISOString(),
+                title: client === ali ? 'Guitar lesson' : titles[(d + s) % titles.length],
+                status: 'scheduled',
+              },
+            });
+          }
+        }
+        // Ali's weekly lessons for the coming weeks.
+        for (let w = 1; w <= 5; w++) {
+          const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1 + w * 7, 11, 0);
+          mutations.push({ table: 'appointments', id: id(), fields: { client_id: ali, venue_id: venue, start: start.toISOString(), end: new Date(start.getTime() + 3600000).toISOString(), title: 'Guitar lesson', status: 'scheduled' } });
+        }
+        const res = await post('/api/sync/push', { mutations });
+        return res.results.filter((r) => r.status !== 'ok').length;
+      });
+      if (seeded) throw new Error(`${seeded} demo appointments were refused`);
+
+      const I18N = Object.fromEntries(['en', 'tr'].map((l) => [l, JSON.parse(fs.readFileSync(path.join(ROOT, 'frontend', 'src', 'i18n', `${l}.json`), 'utf8'))]));
+      const tx = (lang, key) => key.split('.').reduce((o, k) => o[k], I18N[lang]);
+      const SIZES = { play: { width: 360, height: 640 }, appstore: { width: 440, height: 956 } };
+      const screens = {
+        orthena: [
+          ['home', '/', null],
+          ['appointment', '/', async (p, lang) => click(p, btn(tx(lang, 'home.detailsNotes')))],
+          ['calendar', '/calendar', null],
+          ['plans', '/records', null],
+          ['payments', '/records?tab=payments', null],
+        ],
+        'orthena-pro': [
+          ['home', '/', null],
+          ['calendar', '/calendar', null],
+          ['clients', '/clients', null],
+          ['client-payments', `${new URL(S.clientUrl).pathname}?tab=payments`, null],
+          ['booking', '/calendar', async (p, lang) => press(p, X(`//button[@aria-label="${tx(lang, 'calendar.new')}"]`))],
+        ],
+      };
+      // The demo data (and what the test above wrote) in the screenshots' language.
+      const WORDS = [
+        ['Guitar lesson', 'Gitar dersi'],
+        ['Piano lesson', 'Piyano dersi'],
+        ['Trial lesson', 'Deneme dersi'],
+        ['Music theory', 'Müzik teorisi'],
+        ['Singing lesson', 'Şan dersi'],
+        ['Guitar course', 'Gitar kursu'],
+        ['Course fee', 'Kurs ücreti'],
+        ['Basics and tuning', 'Temeller ve akort'],
+        ['First chords', 'İlk akorlar'],
+        ['First song', 'İlk şarkı'],
+        ['Moda Studio', 'Moda Stüdyo'],
+        ['Music lessons', 'Müzik dersleri'],
+        ['Practise 15 minutes every day.', 'Her gün 15 dakika çalışın.'],
+        ['Please come 10 minutes early.', 'Lütfen 10 dakika erken gelin.'],
+      ];
+      const relabel = (lang) =>
+        doc.evaluate(
+          async (words, toTr) => {
+            const map = new Map(words.flatMap(([en, tr]) => [[en, toTr ? tr : en], [tr, toTr ? tr : en]]));
+            map.set('Moda Location', toTr ? 'Moda Stüdyo' : 'Moda Studio');
+            const pulled = await fetch('/api/sync/pull?since=0', { credentials: 'include' }).then((r) => r.json());
+            const mutations = [];
+            const ts = new Date(Date.now() + 1000).toISOString();
+            for (const table of ['venues', 'appointments', 'plans', 'plan_items', 'payment_plans', 'client_notes', 'provider_profiles']) {
+              for (const row of pulled.rows[table] || []) {
+                if (row.is_deleted) continue;
+                const fields = {};
+                for (const [k, v] of Object.entries(row)) if (typeof v === 'string' && map.has(v) && map.get(v) !== v) fields[k] = map.get(v);
+                if (Object.keys(fields).length) mutations.push({ table, id: row.id, fields, ts });
+              }
+            }
+            if (!mutations.length) return 0;
+            const res = await fetch('/api/sync/push', {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ mutations }),
+            }).then((r) => r.json());
+            return res.results.filter((r) => r.status !== 'ok').length;
+          },
+          WORDS,
+          lang === 'tr'
+        );
+      // A couple of unread alerts look lived-in; sixteen look neglected.
+      for (const page of [doc, pat]) {
+        await page.evaluate(async () => {
+          const pulled = await fetch('/api/sync/pull?since=0', { credentials: 'include' }).then((r) => r.json());
+          const unread = pulled.rows.notifications.filter((n) => !n.is_deleted && !n.read_at).sort((a, b) => b.seq - a.seq);
+          // The test's cancellation would show as a red alert on top: read too.
+          const keep = unread.filter((n) => n.priority !== 'high').slice(0, 2);
+          const now = new Date().toISOString();
+          const mutations = unread.filter((n) => !keep.includes(n)).map((n) => ({ table: 'notifications', id: n.id, fields: { read_at: now } }));
+          if (mutations.length) {
+            await fetch('/api/sync/push', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mutations }) });
+          }
+        });
+      }
+      for (const lang of ['tr', 'en']) {
+        const refused = await relabel(lang);
+        if (refused) throw new Error(`${refused} demo renames were refused`);
+        for (const [app, ctx] of [['orthena', patCtx], ['orthena-pro', docCtx]]) {
+          for (const [store, size] of Object.entries(SIZES)) {
+            const dir = path.join(OUT, 'store', store, `${app}-${lang}`);
+            fs.mkdirSync(dir, { recursive: true });
+            const p = await ctx.newPage();
+            await p.setViewport({ ...size, isMobile: true, hasTouch: true, deviceScaleFactor: 3 });
+            await p.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
+            await p.setGeolocation({ latitude: 40.987, longitude: 29.03 });
+            await p.evaluateOnNewDocument((l) => {
+              const s = JSON.parse(localStorage.getItem('orthena_settings') || '{}');
+              localStorage.setItem('orthena_settings', JSON.stringify({ ...s, language: l, theme: 'light', calendarView: 'week' }));
+            }, lang);
+            let n = 0;
+            for (const [name, url, action] of screens[app]) {
+              await p.goto(`${WEB}${url}`, { waitUntil: 'load' });
+              await pause(1500); // synced data, weather, fonts
+              if (action) {
+                await action(p, lang);
+                await pause(900);
+              }
+              await p.screenshot({ path: path.join(dir, `${++n}-${name}.png`) });
+            }
+            await p.close();
+          }
+        }
+      }
+      log(`store screenshots in ${path.join(OUT, 'store')}`);
+    });
+  }
 
   await browser.close();
 }
