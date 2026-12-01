@@ -80,6 +80,24 @@ Netinternet, Veridyen, Bulutistan):
 around, `bash backup.sh` for an extra backup. The server installs security updates by itself;
 reboot it now and then when `/var/run/reboot-required` exists (Orthena starts again by itself).
 
+**Notes from the first real server (SistemDC TR-S, Istanbul, Dec 2026)** — useful for the next one:
+- Providers hand over **root only** and often with a password. Before `cloud/setup.sh`: create a
+  normal user (`adduser --disabled-password`, `usermod -aG sudo`, a `NOPASSWD` sudoers line, copy
+  your public key into its `~/.ssh/authorized_keys`), test that login, *then* put
+  `PermitRootLogin no`, `PasswordAuthentication no`, `KbdInteractiveAuthentication no` into
+  `/etc/ssh/sshd_config.d/00-orthena.conf` (it must sort before the provider's `50-*.conf`: the first
+  value wins) and `systemctl reload ssh`. Keep the other session open until the new login works.
+- This provider's Ubuntu image remembered `/dev/vda` as its boot disk but the disk is `/dev/sda`
+  (GPT without a BIOS-boot partition), so the grub-pc upgrade in step 1 of `setup.sh` failed and
+  stopped the script ("`/dev/vda does not exist, so cannot grub-install to it`"). It still boots
+  fine, so don't reinstall the boot loader: `echo 'grub-pc grub-pc/install_devices multiselect' |
+  sudo debconf-set-selections; echo 'grub-pc grub-pc/install_devices_empty boolean true' | sudo
+  debconf-set-selections; sudo dpkg --configure -a`, reboot once to prove it starts, then run
+  `setup.sh` again (it is safe to repeat).
+- The first failed logins right after fail2ban is installed can block your own IP for ten minutes.
+- The provider does **not renew automatically**: an unpaid server is suspended, then deleted. Put the
+  due date in a calendar and consider paying for 12 months (cheaper) once it runs well.
+
 **KVKK and services abroad.** The database stays in Turkey. Push notifications go through Apple
 and Google, but they carry no names, times or texts — only the phone's push address and "You
 have a new update"; the details come from the server when the app opens. An email service abroad (e.g. Brevo) is a transfer of personal data
@@ -95,7 +113,9 @@ SMTP service instead. A short talk with a KVKK lawyer before launch is worth it.
    **Yourself** (personal) → pay $25.
 2. Verify your identity (ID document), phone and email. Google also asks you to confirm access
    to a real Android phone with the **Play Console** app — install it and sign in.
-3. The developer name you pick is shown on the store (it can be "Orthena").
+3. The developer name you pick is shown on the store (it can be "Orthena"). Your **legal name and
+   country** are shown there too (and your full address if you charge money); the login Gmail is
+   never shown. Give a public **developer email** such as `support@orthena.app`.
 
 ## 3. Android push (Firebase, optional but recommended)
 

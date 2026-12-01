@@ -49,7 +49,7 @@ else
 fi
 
 CODE=$(curl -sk -o /dev/null -w "%{http_code}" --max-time 5 "$BASE/" || echo 0)
-[ "$CODE" = "200" ] && ok "HTTPS :4011 serves the app" || fail "HTTPS :4011 returned $CODE"
+[ "$CODE" = "200" ] && ok "HTTPS :${HTTPS_PORT:-4011} serves the app" || fail "HTTPS :${HTTPS_PORT:-4011} returned $CODE"
 
 CODE=$(curl -sk -o /dev/null -w "%{http_code}" --max-time 5 "$BASE/api/health" || echo 0)
 [ "$CODE" = "200" ] && ok "/api/health reachable through nginx" || fail "/api/health returned $CODE"
