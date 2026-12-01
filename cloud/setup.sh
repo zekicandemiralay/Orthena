@@ -48,7 +48,7 @@ APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
 EOF
 # Building the web app needs memory: add 2 GB of swap on small servers.
-if [ "$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)" -lt 3500 ] && ! swapon --show | grep -q .; then
+if [ "$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)" -lt 3500 ] && [ -z "$(swapon --show)" ]; then
   fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile >/dev/null && swapon /swapfile
   grep -q '^/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
   echo "added 2 GB swap"
@@ -62,7 +62,9 @@ docker compose version
 
 # ---- 3. firewall --------------------------------------------------------------------------
 step "3/7  Firewall"
-SSH_PORT="$(sshd -T 2>/dev/null | awk '/^port / {print $2; exit}')"
+# (awk reads all of sshd's output: an early `exit` would SIGPIPE sshd, and with
+# `set -o pipefail` that failed the whole script right here.)
+SSH_PORT="$(sshd -T 2>/dev/null | awk '/^port / && !seen {print $2; seen=1}')"
 SSH_PORT="${SSH_PORT:-22}"
 ufw allow "$SSH_PORT/tcp" >/dev/null   # never lock ourselves out
 ufw allow 80/tcp >/dev/null            # Let's Encrypt renewals
