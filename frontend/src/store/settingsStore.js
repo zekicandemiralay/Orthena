@@ -16,6 +16,7 @@ const DEFAULTS = {
   // Provider: reminders before each of their appointments, in minutes ([] = none)
   providerReminders: [15],
   selectedProvider: 'all', // client: which provider's records the home screen shows
+  emailHintDismissed: [], // account ids that were offered "add an email" here and chose to skip it (or did)
   // Weather
   weatherEnabled: true,
   tempUnit: 'C',

@@ -48,11 +48,12 @@ function prune(nowSecs = Math.floor(Date.now() / 1000)) {
     out.audit = db.prepare('DELETE FROM audit_log WHERE at < ?').run(iso(nowSecs - auditKeep)).changes;
   })();
   // Signed up but never confirmed the email address within a week: removed
-  // (also frees the address and the username).
+  // (also frees the address and the username). An account that confirmed an address once is
+  // never removed this way, even if it later changed the address and hasn't confirmed the new one.
   const stale = db
     .prepare(
       `SELECT * FROM accounts WHERE status = 'active' AND email IS NOT NULL AND email_verified_at IS NULL
-         AND created_by IS NULL AND is_admin = 0 AND created_at < ?`
+         AND email_confirmed_once IS NULL AND created_by IS NULL AND is_admin = 0 AND created_at < ?`
     )
     .all(iso(nowSecs - UNCONFIRMED_DAYS() * DAY));
   for (const a of stale) {

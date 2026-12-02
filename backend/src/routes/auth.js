@@ -276,7 +276,8 @@ router.post('/email/verify', requireAuth, (req, res) => {
   const result = checkCode(db, req.user.id, 'verify', req.body?.code);
   if (result === 'wrong') return res.status(400).json({ error: 'Wrong code', code: 'wrong_code' });
   if (result !== 'ok') return res.status(410).json({ error: 'This code has expired. Ask for a new one.', code: 'expired' });
-  db.prepare('UPDATE accounts SET email_verified_at = ? WHERE id = ?').run(nowIso(), req.user.id);
+  const at = nowIso();
+  db.prepare('UPDATE accounts SET email_verified_at = ?, email_confirmed_once = COALESCE(email_confirmed_once, ?) WHERE id = ?').run(at, at, req.user.id);
   audit(db, { actor: req.user, action: 'email_verified', ip: ipOf(req) });
   res.json(A.publicAccount(db.prepare('SELECT * FROM accounts WHERE id = ?').get(req.user.id)));
 });

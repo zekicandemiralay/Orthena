@@ -18,6 +18,11 @@ Tauri 2 desktop = Orthena Pro). Port **4011** (backend 3011, dev 3911, e2e 39921
 - **Open sign-up for anyone, with spam protection**: proof-of-work puzzle (`lib/pow.js`, `POW_BITS`), honeypot field,
   per-IP sign-up limit, per-account email limit, unconfirmed accounts deleted after `UNCONFIRMED_DAYS`. Until the
   email is confirmed an account is not `trusted` (`accounts.js isTrusted`): can't add clients, share a link, or join.
+  **Accounts created by someone else** (`created_by`) and admins are trusted without any email: an email is
+  optional for them (a dismissible hint, `AppShell.jsx EmailHint`, once per account per device; Settings keeps the
+  action) but once added it must be confirmed. `accounts.email_confirmed_once` is set the first time an address is
+  confirmed and never cleared: changing the address resets `email_verified_at`, but such an account stays trusted
+  and is never removed as an "unconfirmed sign-up" (it used to be, at the next daily prune).
   Google / Apple sign-in: later (then Sign in with Apple is mandatory on iOS).
 - **Recovery by email code** (`/api/auth/reset/*`). Accounts without a confirmed email (created by a provider):
   admins reset them, like before. **Once a client has signed in, a provider can never reset their password**

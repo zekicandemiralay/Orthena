@@ -166,6 +166,9 @@ const BASE_COLUMNS = {
   accounts: {
     summary_time: "TEXT NOT NULL DEFAULT '07:30'", // providers: daily summary at HH:MM local time ('' = off)
     summary_sent_on: "TEXT NOT NULL DEFAULT ''", // local date the last summary went out
+    // Set the first time an address was confirmed and never cleared: changing the address resets
+    // email_verified_at, but an account that has proven a mailbox once isn't an unconfirmed sign-up.
+    email_confirmed_once: 'TEXT',
   },
 };
 
@@ -189,6 +192,8 @@ function initDb() {
     const have = new Set(d.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name));
     for (const [col, sql] of Object.entries(cols)) if (!have.has(col)) d.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${sql}`);
   }
+  // Addresses confirmed before email_confirmed_once existed.
+  d.exec('UPDATE accounts SET email_confirmed_once = email_verified_at WHERE email_confirmed_once IS NULL AND email_verified_at IS NOT NULL');
   for (const [name, spec] of Object.entries(TABLES)) {
     d.exec(tableSql(name, spec));
     // Columns added to the spec after a database was created.

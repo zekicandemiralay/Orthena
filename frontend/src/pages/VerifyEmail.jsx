@@ -135,7 +135,9 @@ export default function VerifyEmail() {
           {t('verify.later')}
         </button>
       </div>
-      <p className="mt-4 text-xs leading-relaxed text-neutral-500">{user.kind === 'provider' ? t('verify.whyPro') : t('verify.whyClient')}</p>
+      <p className="mt-4 text-xs leading-relaxed text-neutral-500">
+        {user.trusted ? t('verify.whyOptional') : user.kind === 'provider' ? t('verify.whyPro') : t('verify.whyClient')}
+      </p>
     </AuthFrame>
   );
 }

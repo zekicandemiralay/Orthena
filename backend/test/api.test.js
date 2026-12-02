@@ -839,3 +839,19 @@ test('sign-ups whose email is never confirmed are removed after a week', async (
   assert.equal(db.prepare('SELECT status FROM accounts WHERE id = ?').get(lazy.account.id).status, 'deleted');
   assert.equal(db.prepare("SELECT status FROM accounts WHERE username = 'admin'").get().status, 'active'); // admins are never touched
 });
+
+test('an account that confirmed its email once is not removed after changing the address', async () => {
+  const { getDb } = require('../src/db');
+  const { prune } = require('../src/lib/maintenance');
+  const db = getDb();
+  const kept = await signup({ kind: 'client', first_name: 'Kept', last_name: 'Person', email: 'kept@example.test', password: 'kept-pass-1' });
+  assert.equal((await kept.post('/api/auth/email/verify', { code: lastCode('kept@example.test') })).data.trusted, true);
+  db.prepare('UPDATE accounts SET created_at = ? WHERE id = ?').run(new Date(Date.now() - 30 * 86400000).toISOString(), kept.account.id);
+
+  // A new address is unconfirmed until its code is entered...
+  const changed = await kept.post('/api/auth/email', { email: 'kept.new@example.test', password: 'kept-pass-1' });
+  assert.equal(changed.data.email_verified, false);
+  assert.equal(changed.data.trusted, true); // ...but the account keeps what it earned
+  prune();
+  assert.equal(db.prepare('SELECT status FROM accounts WHERE id = ?').get(kept.account.id).status, 'active');
+});

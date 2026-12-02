@@ -35,7 +35,7 @@ const normEmail = (e) => String(e || '').trim().toLowerCase();
 const validEmail = (e) => e.length <= 254 && EMAIL_RE.test(e);
 
 /** May add clients (providers) or join businesses (clients). */
-const isTrusted = (a) => !!a && (!!a.email_verified_at || !!a.created_by || !!a.is_admin);
+const isTrusted = (a) => !!a && (!!a.email_verified_at || !!a.email_confirmed_once || !!a.created_by || !!a.is_admin);
 
 const TR_MAP = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i', û: 'u' };
 function usernameBase(s) {

@@ -1016,7 +1016,11 @@
     "sendCode": "Kod gönder",
     "bannerPro": "Müşteri ekleyebilmek için e-postanızı doğrulayın.",
     "bannerClient": "Hizmet verenlere bağlanabilmek için e-postanızı doğrulayın.",
-    "bannerAction": "Doğrula"
+    "bannerAction": "Doğrula",
+    "hint": "Şifrenizi unutursanız kendiniz sıfırlayabilmek için bir e-posta adresi ekleyin.",
+    "hintAction": "E-posta ekle",
+    "hintSkip": "Şimdi değil",
+    "whyOptional": "E-posta eklemek zorunlu değildir; doğruladığınızda şifrenizi unutursanız kendiniz sıfırlayabilirsiniz."
   },
   "forgot": {
     "title": "Şifremi unuttum",

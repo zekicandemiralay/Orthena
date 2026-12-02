@@ -9,6 +9,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../lib/db';
 import { providerName, clientName } from '../lib/people';
 import { UpdateBanner } from './Updates';
+import useSettings from '../store/settingsStore';
 
 function useNav() {
   const { t } = useTranslation();
@@ -169,6 +170,7 @@ export default function AppShell({ children }) {
       <div className="flex min-w-0 flex-1 flex-col pb-[calc(4rem+var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))] md:pb-0">
         <UpdateBanner />
         <VerifyBanner />
+        <EmailHint />
         {children}
       </div>
 
@@ -224,6 +226,44 @@ function VerifyBanner() {
       <button type="button" onClick={() => navigate('/verify-email')} className="flex-shrink-0 rounded-full bg-amber-600 px-3 py-1 text-xs font-semibold text-white">
         {t('verify.bannerAction')}
       </button>
+    </div>
+  );
+}
+
+/**
+ * An account that was created for someone (no email, so nothing is blocked) is offered, once,
+ * the option to add one: it lets them reset their own password. Optional and easy to dismiss;
+ * Settings keeps the same action.
+ */
+function EmailHint() {
+  const { t } = useTranslation();
+  const me = useMe();
+  const navigate = useNavigate();
+  const dismissed = useSettings((s) => s.emailHintDismissed);
+  const update = useSettings((s) => s.update);
+  if (!me || me.email || me.trusted === false || dismissed.includes(me.id)) return null;
+  const hide = () => update({ emailHintDismissed: [...dismissed, me.id].slice(-20) });
+  return (
+    <div className="flex items-start gap-3 border-b border-accent/15 bg-accent-soft px-4 py-3 text-sm text-accent-dark dark:border-accent/20 dark:bg-accent/10 dark:text-accent-light" data-testid="email-hint">
+      <Icon name="mail" size={18} className="mt-0.5 flex-shrink-0" />
+      <div className="min-w-0 flex-1">
+        <p>{t('verify.hint')}</p>
+        <div className="mt-2 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              hide();
+              navigate('/verify-email');
+            }}
+            className="rounded-full bg-accent px-3.5 py-1.5 text-xs font-semibold text-white"
+          >
+            {t('verify.hintAction')}
+          </button>
+          <button type="button" onClick={hide} className="rounded-full px-3 py-1.5 text-xs font-medium opacity-80 hover:bg-accent/10" data-testid="email-hint-skip">
+            {t('verify.hintSkip')}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

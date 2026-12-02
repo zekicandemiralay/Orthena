@@ -1016,7 +1016,11 @@
     "sendCode": "Send code",
     "bannerPro": "Confirm your email to start adding clients.",
     "bannerClient": "Confirm your email to connect to providers.",
-    "bannerAction": "Confirm"
+    "bannerAction": "Confirm",
+    "hint": "Add an email address so you can reset your password yourself if you forget it.",
+    "hintAction": "Add email",
+    "hintSkip": "Not now",
+    "whyOptional": "Adding an email is optional. Once confirmed, you can reset your password yourself if you forget it."
   },
   "forgot": {
     "title": "Forgot your password?",

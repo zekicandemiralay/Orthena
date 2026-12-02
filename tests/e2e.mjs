@@ -415,6 +415,18 @@ async function main() {
     await shot(pat, '06-client-home-empty');
   });
 
+  await check('an account created by a business is offered an email once, never forced', async () => {
+    await pat.waitForSelector('[data-testid="email-hint"]', { timeout: 10000 });
+    await waitText(pat, 'reset your password yourself');
+    await shot(pat, '06b-client-email-hint');
+    // (Phone toasts sit over the banner right after saving: press it directly.)
+    await press(pat, '[data-testid="email-hint-skip"]');
+    await noText(pat, 'reset your password yourself', 3000);
+    await pat.reload({ waitUntil: 'load' });
+    await waitText(pat, 'No upcoming appointments');
+    if (await pat.$('[data-testid="email-hint"]')) throw new Error('the hint came back after being dismissed');
+  });
+
   await check('the provider sees the client’s information (synced)', async () => {
     await doc.goto(`${WEB}/clients`, { waitUntil: 'load' });
     await click(doc, X('//button[.//div[normalize-space()="Ali Veli"]]'));
@@ -1006,6 +1018,15 @@ async function main() {
           WORDS,
           lang === 'tr'
         );
+      // The "add an email" hint is for real use, not for the store pictures.
+      for (const page of [doc, pat]) {
+        await page.evaluate(async () => {
+          const me = await fetch('/api/auth/me', { credentials: 'include' }).then((r) => r.json());
+          const s = JSON.parse(localStorage.getItem('orthena_settings') || '{}');
+          s.emailHintDismissed = [...new Set([...(s.emailHintDismissed || []), me.id])];
+          localStorage.setItem('orthena_settings', JSON.stringify(s));
+        });
+      }
       // A couple of unread alerts look lived-in; sixteen look neglected.
       for (const page of [doc, pat]) {
         await page.evaluate(async () => {

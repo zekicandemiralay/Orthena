@@ -27,7 +27,7 @@ function blank(table) {
 
 function anonymize(db, account) {
   db.prepare(
-    `UPDATE accounts SET status = 'deleted', username = ?, email = NULL, email_verified_at = NULL, password_hash = NULL,
+    `UPDATE accounts SET status = 'deleted', username = ?, email = NULL, email_verified_at = NULL, email_confirmed_once = NULL, password_hash = NULL,
        activation_code = NULL, activation_expires_at = NULL, join_token = NULL, is_admin = 0, deleted_at = ?
      WHERE id = ?`
   ).run(`deleted-${account.id.slice(0, 8)}`, nowIso(), account.id);
