@@ -386,23 +386,33 @@ from the app itself.
 
 ## 10. Demo accounts for the reviewers
 
-Both stores need to get past the sign-in. On the public server, once:
+Both stores need to get past the sign-in, so they get two connected demo accounts on the
+public server: a business `demo.pro` (Orthena Pro, "Demo Music Studio") and its client
+`demo.client` ("Deniz Demo", Orthena), with three more made-up clients, twelve weeks of
+appointments, a shared note, a plan with steps and a payment plan. They sign in with a username
+(no email), so nothing needs a mailbox. `cloud/seed-demo.mjs` makes all of it through the public
+API; from any computer with Node 18+:
 
-1. Sign up a business in Orthena Pro with an email you own (e.g. `demo.pro@…`), confirm it, set
-   up the profile and a location.
-2. In Orthena Pro: **Add client** (e.g. "Deniz Demo") → note the username and code → sign in with
-   them in Orthena, set a password, accept, fill in the profile.
-3. As the business: a few appointments (some this week), a plan with steps, a payment plan, a
-   shared note.
+1. **Once:** sign in as the admin → **Administration → Providers** → add the username `demo.pro`
+   (first name Demo, last name Studio, business name Demo Music Studio) → note the 6-digit code.
+2. Run it (choose two passwords, 8+ characters, keep them in the password manager):
+   ```bash
+   DEMO_PRO_PASSWORD='…' DEMO_CLIENT_PASSWORD='…' DEMO_PRO_CODE=123456 \
+     node cloud/seed-demo.mjs https://app.orthena.app
+   ```
+3. **Before every submission** (store review or a new version) run it again **without** the code:
+   it only adds what is missing, so the calendar always has upcoming appointments. (The payment
+   plan's first instalment falls due about ten days after the first run and then shows as overdue;
+   that is fine for a demo.)
 
-Review notes (paste, with the real sign-in names and passwords; the sign-in field takes an email
-or a username):
+Review notes (paste, with the two passwords; the sign-in field takes a username or an email):
 
 ```
 Orthena is for clients; Orthena Pro is for the businesses they book with. Both use the same server.
+The app opens in Turkish; English: Settings (Profile in Orthena) → Language → English.
 
-Demo business (Orthena Pro):  email: …            password: …
-Demo client (Orthena):        username: …         password: …
+Demo business (Orthena Pro):  username: demo.pro      password: …
+Demo client (Orthena):        username: demo.client   password: …
 The two demo accounts are connected, so changes on one side appear on the other.
 
 Sign-up needs an email confirmation code; please use the demo accounts.

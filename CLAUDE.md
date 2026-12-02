@@ -69,6 +69,10 @@ Tauri 2 desktop = Orthena Pro). Port **4011** (backend 3011, dev 3911, e2e 39921
   `publicTexts.test.js` fails when they drift; change the JSON, then copy the `public` / `consent.*Title` keys over.
   Contact address: admin's KVKK email, else `SUPPORT_EMAIL` (.env). The notice/terms text itself is shared
   (`/api/privacy/texts` ↔ `P.textsOf`). CI's docker job checks the pages through nginx.
+- **Store-review demo accounts**: `cloud/seed-demo.mjs` (public API only; run against production, re-run before each
+  submission so upcoming appointments exist). Never write production's DB from a second process: `db.js nextSeq()` is an
+  in-memory counter, only the server process may hand out `seq`. The admin creates `demo.pro` in Administration; the script
+  does the rest. Passwords live in the owner's password manager, not in the repo.
 - **Push**: SSE live; Web Push (VAPID); native `lib/push.js` APNs (ES256 JWT, http2) + FCM v1 (service account),
   tokens via `POST /api/notify/push-token` (`push_tokens`); Android also polls `/api/notify/feed` (WorkManager).
 - **Audit log** (`lib/audit.js`): synced changes (table + field NAMES), record views, sign-ins, resets, consent,
