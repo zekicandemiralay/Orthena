@@ -435,6 +435,19 @@ Account deletion: Settings → Privacy and account → Delete my account.
 The app does not process payments; it records the payment plans a business agrees with a client.
 ```
 
+**Google Play's "other information" box takes only 500 characters**; the sign-in name and
+password go into their own fields, so the text can be short (395 and 423 characters):
+
+Orthena:
+```
+Orthena is the client app of a business using Orthena Pro. Sign in with the demo client in the fields above; it is linked to a demo business with appointments, a plan and payments. The app opens in Turkish (English: Profile > Language). Sign-up needs an emailed code, so please use the demo account. Account deletion: Profile > Privacy and account > Delete my account. No payments are processed.
+```
+
+Orthena Pro:
+```
+Orthena Pro is for businesses that manage appointments, notes, plans and payments with their clients (clients use the separate app Orthena). Sign in with the demo business in the fields above; it already has clients and appointments. The app opens in Turkish (English: Settings > Language). Sign-up needs an emailed code, so please use the demo account. Account deletion: Settings > Privacy and account > Delete my account.
+```
+
 Reviewers may delete the demo accounts while testing deletion: check before each submission and
 create them again if needed.
 
