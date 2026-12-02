@@ -855,3 +855,70 @@ test('an account that confirmed its email once is not removed after changing the
   prune();
   assert.equal(db.prepare('SELECT status FROM accounts WHERE id = ?').get(kept.account.id).status, 'active');
 });
+
+test('either side can end a connection or block it, and report the other', async () => {
+  const join = async (client, provider) => {
+    const link = await provider.get('/api/provider/join-link');
+    return client.post('/api/client/join', { token: link.data.token });
+  };
+  const verified = async (fields) => {
+    const c = await signup(fields);
+    assert.equal(c.res.status, 201, JSON.stringify(c.res.data));
+    await c.post('/api/auth/email/verify', { code: lastCode(fields.email) });
+    return c;
+  };
+  const pro = await verified({ kind: 'provider', first_name: 'Pelin', last_name: 'Pro', email: 'pelin@example.test', password: 'pelin-pass-1' });
+  const cli = await verified({ kind: 'client', first_name: 'Kerem', last_name: 'Client', email: 'kerem@example.test', password: 'kerem-pass-1' });
+  assert.equal((await join(cli, pro)).data.ok, true);
+
+  const appt = id();
+  const [booked] = await pro.push([mut('appointments', appt, { client_id: cli.account.id, start: iso(86400000), end: iso(90000000), title: 'Lesson', status: 'scheduled' })]);
+  assert.equal(booked.status, 'ok');
+  const linkOf = async (who) => [...(await who.pullAll()).links.values()].find((l) => l.client_id === cli.account.id && l.provider_id === pro.account.id);
+  const link = await linkOf(cli);
+
+  // A stranger can't end or report someone else's connection.
+  assert.equal((await S.doc.post(`/api/safety/links/${link.id}/end`, {})).status, 404);
+  assert.equal((await S.doc.post('/api/safety/reports', { link_id: link.id, reason: 'not mine' })).status, 404);
+
+  // The client ends and blocks: no more records for them, the business keeps its own and is told.
+  assert.equal((await cli.post(`/api/safety/links/${link.id}/end`, { block: true })).data.ok, true);
+  assert.equal((await cli.post(`/api/safety/links/${link.id}/end`, {})).data.code, 'not_connected');
+  const after = await cli.pullAll();
+  assert.equal(after.links.get(link.id).status, 'ended');
+  assert.equal(after.appointments?.get(appt), undefined);
+  const prows = await pro.pullAll();
+  assert.ok(prows.appointments.get(appt));
+  assert.ok([...prows.notifications.values()].some((n) => n.kind === 'client_left' && n.params.upcoming === 1));
+  assert.equal((await pro.post('/api/provider/links', { username: cli.account.username })).data.code, 'blocked');
+  // What the business still does with the old appointment is not announced to the ex-client.
+  const before = [...(await cli.pullAll()).notifications.values()].length;
+  await pro.push([mut('appointments', appt, { status: 'cancelled' })]);
+  assert.equal([...(await cli.pullAll()).notifications.values()].length, before);
+
+  // The client may reconnect through the business's link, which lifts their own block.
+  assert.equal((await join(cli, pro)).data.ok, true);
+  assert.ok((await cli.pullAll()).appointments.get(appt));
+
+  // The business removes and blocks: the link is dead for this client until the business asks again.
+  assert.equal((await pro.post(`/api/safety/links/${link.id}/end`, { block: true })).data.ok, true);
+  assert.ok([...(await cli.pullAll()).notifications.values()].some((n) => n.kind === 'provider_removed'));
+  assert.equal((await join(cli, pro)).data.code, 'invalid_link');
+  assert.equal((await pro.post('/api/provider/links', { username: cli.account.username })).status, 201);
+  assert.equal((await linkOf(pro)).status, 'pending');
+
+  // Reports reach the admin, are limited per day, and an account can be disabled.
+  assert.equal((await cli.post('/api/safety/reports', { link_id: link.id, reason: ' ' })).data.code, 'report_reason');
+  assert.equal((await cli.post('/api/safety/reports', { link_id: link.id, reason: 'Rude messages' })).status, 201);
+  const list = (await S.admin.get('/api/admin/reports')).data;
+  assert.equal(list[0].reason, 'Rude messages');
+  assert.equal(list[0].reporter.id, cli.account.id);
+  assert.equal(list[0].reported.id, pro.account.id);
+  assert.equal((await S.admin.post(`/api/admin/reports/${list[0].id}/close`)).data.ok, true);
+  assert.ok((await S.admin.get('/api/admin/reports')).data[0].closed_at);
+  for (let i = 0; i < 4; i++) assert.equal((await cli.post('/api/safety/reports', { link_id: link.id, reason: `again ${i}` })).status, 201);
+  assert.equal((await cli.post('/api/safety/reports', { link_id: link.id, reason: 'too many' })).data.code, 'too_many_reports');
+
+  assert.equal((await S.admin.patch(`/api/admin/clients/${cli.account.id}`, { status: 'disabled' })).data.ok, true);
+  assert.equal((await new Agent().post('/api/auth/login', { username: cli.account.username, password: 'kerem-pass-1', kind: 'client' })).data.code, 'disabled');
+});

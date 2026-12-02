@@ -59,6 +59,7 @@ app.use('/api/notify', require('./routes/notify'));
 app.use('/api/privacy', require('./routes/privacy'));
 app.use('/api/audit', requireAuth, require('./routes/audit'));
 app.use('/api/join', require('./routes/join'));
+app.use('/api/safety', requireAuth, require('./routes/safety'));
 // Public legal pages as plain HTML (nginx maps /privacy, /terms, /support, /delete-account here).
 app.use('/pages', require('./routes/pages'));
 

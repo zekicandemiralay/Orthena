@@ -215,7 +215,9 @@ them to App Store Connect (no Mac needed here).
 4. **Trader status** (EU, App Store Connect → Business): same as for Google — a trader's
    address, phone and email are shown; otherwise exclude the EU countries in *Availability*.
 
-Things App Review checks that are already handled: account deletion inside the app
+Things App Review checks that are already handled: reporting, blocking and disconnecting where
+people share content (1.2; reports arrive in Administration → Reports and by email — answer them
+within a day); account deletion inside the app
 (5.1.1(v)); the privacy policy reachable inside the app and on the web; no tracking, so no
 tracking prompt; sign-in is with the app's own accounts, so *Sign in with Apple* is not required
 (it **will be** once a Google sign-in is added — then Sign in with Apple must be offered too).
@@ -418,6 +420,7 @@ Password: …
 
 The app opens in Turkish; English: Profile → Language → English.
 Sign-up needs an email confirmation code, so please use the demo account.
+Report or block a business: Home → My providers → ⋮ (please don't disconnect the demo business).
 Account deletion: Profile → Privacy and account → Delete my account.
 The app does not process payments; it only shows the payment plans a business agrees with a client.
 ```
@@ -431,21 +434,22 @@ Password: …
 
 The app opens in Turkish; English: Settings → Language → English.
 Sign-up needs an email confirmation code, so please use the demo account.
+Report or remove a client: Clients → a client → Manage.
 Account deletion: Settings → Privacy and account → Delete my account.
 The app does not process payments; it records the payment plans a business agrees with a client.
 ```
 
 **Google Play's "other information" box takes only 500 characters**; the sign-in name and
-password go into their own fields, so the text can be short (395 and 423 characters):
+password go into their own fields, so the text can be short (472 and 441 characters):
 
 Orthena:
 ```
-Orthena is the client app of a business using Orthena Pro. Sign in with the demo client in the fields above; it is linked to a demo business with appointments, a plan and payments. The app opens in Turkish (English: Profile > Language). Sign-up needs an emailed code, so please use the demo account. Account deletion: Profile > Privacy and account > Delete my account. No payments are processed.
+Orthena is the client app of a business using Orthena Pro. Sign in with the demo client in the fields above; it is linked to a demo business with appointments, a plan and payments. The app opens in Turkish (English: Profile > Language). Sign-up needs an emailed code, so please use the demo account. Report or block: Home > My providers > ⋮ (please don't disconnect the demo). Account deletion: Profile > Privacy and account > Delete my account. No payments are processed.
 ```
 
 Orthena Pro:
 ```
-Orthena Pro is for businesses that manage appointments, notes, plans and payments with their clients (clients use the separate app Orthena). Sign in with the demo business in the fields above; it already has clients and appointments. The app opens in Turkish (English: Settings > Language). Sign-up needs an emailed code, so please use the demo account. Account deletion: Settings > Privacy and account > Delete my account.
+Orthena Pro is for businesses managing appointments, notes, plans and payments with clients (who use the app Orthena). Sign in with the demo business in the fields above; it has clients and appointments. Opens in Turkish (English: Settings > Language). Sign-up needs an emailed code, so please use the demo account. Report or remove a client: Clients > a client > Manage. Account deletion: Settings > Privacy and account > Delete my account.
 ```
 
 Reviewers may delete the demo accounts while testing deletion: check before each submission and

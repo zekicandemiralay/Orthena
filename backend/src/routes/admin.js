@@ -178,6 +178,46 @@ router.post('/clients/:id/activation', (req, res) => {
 // ---- audit log ---------------------------------------------------------------------------
 
 /** Newest first, 100 per page (`before` = the last id of the previous page). */
+// ---- reports and blocking an account ---------------------------------------------------
+
+router.get('/reports', (_req, res) => {
+  const db = getDb();
+  const who = (id) => {
+    const a = db.prepare('SELECT id, username, kind, status FROM accounts WHERE id = ?').get(id);
+    if (!a) return null;
+    return { ...a, name: a.kind === 'provider' ? providerName(db, a.id) : clientName(db, a.id) };
+  };
+  const list = db.prepare('SELECT * FROM reports ORDER BY closed_at IS NOT NULL, created_at DESC LIMIT 200').all();
+  res.json(list.map((r) => ({ id: r.id, created_at: r.created_at, closed_at: r.closed_at, reason: r.reason, reporter: who(r.reporter_id), reported: who(r.reported_id) })));
+});
+
+router.post('/reports/:id/close', (req, res) => {
+  const db = getDb();
+  const r = db.prepare('UPDATE reports SET closed_at = ? WHERE id = ? AND closed_at IS NULL').run(new Date().toISOString(), req.params.id);
+  if (!r.changes) return res.status(404).json({ error: 'Report not found', code: 'not_found' });
+  audit(db, { actor: req.user, action: 'report_closed', ip: ipOf(req) });
+  res.json({ ok: true });
+});
+
+/** Disable (or re-enable) a client account; providers are handled by PATCH /providers/:id. */
+router.patch('/clients/:id', (req, res) => {
+  const db = getDb();
+  const a = db.prepare("SELECT * FROM accounts WHERE id = ? AND kind = 'client' AND status != 'deleted'").get(req.params.id);
+  if (!a) return res.status(404).json({ error: 'Client not found', code: 'not_found' });
+  const status = req.body?.status;
+  if (!['active', 'disabled'].includes(status)) return res.status(400).json({ error: 'Invalid status', code: 'invalid' });
+  if (status === 'disabled' && a.status !== 'disabled') {
+    db.prepare("UPDATE accounts SET status = 'disabled' WHERE id = ?").run(a.id);
+    A.revokeAllSessions(db, a.id);
+    hub.disconnect(a.id);
+    audit(db, { actor: req.user, action: 'account_disabled', clientId: a.id, target: `account:${a.id}`, ip: ipOf(req) });
+  } else if (status === 'active' && a.status === 'disabled') {
+    db.prepare('UPDATE accounts SET status = ? WHERE id = ?').run(a.password_hash ? 'active' : 'pending', a.id);
+    audit(db, { actor: req.user, action: 'account_enabled', clientId: a.id, target: `account:${a.id}`, ip: ipOf(req) });
+  }
+  res.json({ ok: true });
+});
+
 router.get('/audit', (req, res) => {
   const db = getDb();
   const where = [];

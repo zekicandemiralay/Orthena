@@ -17,7 +17,7 @@ import DocText from '../../components/DocText';
 // Admin providers: provider accounts, clients' password resets, the audit log
 // and the KVKK texts. Online only — account administration, not synced data.
 
-const TABS = ['providers', 'clients', 'audit', 'kvkk'];
+const TABS = ['providers', 'clients', 'reports', 'audit', 'kvkk'];
 
 export default function Admin() {
   const { t } = useTranslation();
@@ -52,6 +52,7 @@ export default function Admin() {
             clearClient={() => go('audit')}
           />
         )}
+        {tab === 'reports' && <ReportsTab />}
         {tab === 'kvkk' && <KvkkTab />}
       </Page>
     </>
@@ -60,6 +61,99 @@ export default function Admin() {
 
 const Problem = ({ text }) =>
   text ? <p className="mb-3 rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">{text}</p> : null;
+
+/** Reports people sent about each other: read, disable the account if needed, mark as handled. */
+function ReportsTab() {
+  const { t } = useTranslation();
+  const fmt = useFmt();
+  const me = useMe();
+  const [list, setList] = useState(null);
+  const [error, setError] = useState('');
+  const load = useCallback(async () => {
+    try {
+      setList(await api('/api/admin/reports'));
+      setError('');
+    } catch (e) {
+      setError(errorText(t, e, t('admin.offline')));
+    }
+  }, [t]);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function act(request) {
+    try {
+      await request();
+      await load();
+    } catch (e) {
+      toast(errorText(t, e, t('admin.offline')), { kind: 'error' });
+    }
+  }
+
+  async function setStatus(account, status) {
+    const ok = await ask({
+      title: status === 'disabled' ? t('admin.disableTitle') : t('admin.enableAccount'),
+      message: status === 'disabled' ? t('admin.disableAccountMsg', { name: account.name || account.username }) : t('admin.enableAccountMsg', { name: account.name || account.username }),
+      confirmLabel: status === 'disabled' ? t('admin.disableAccount') : t('admin.enableAccount'),
+      danger: status === 'disabled',
+    });
+    if (!ok) return;
+    const where = account.kind === 'provider' ? 'providers' : 'clients';
+    await act(() => api(`/api/admin/${where}/${account.id}`, { method: 'PATCH', body: { status } }));
+  }
+
+  const who = (a) => (a ? `${a.name || a.username} (@${a.username}, ${a.kind === 'provider' ? t('auth.asProvider') : t('auth.asClient')})` : '—');
+
+  return (
+    <>
+      <p className="mb-3 text-sm text-neutral-500">{t('admin.reportsIntro')}</p>
+      <Problem text={error} />
+      {!list ? (
+        !error && <Loading />
+      ) : !list.length ? (
+        <EmptyState icon="check-circle" title={t('admin.noReports')} />
+      ) : (
+        <div className="flex flex-col gap-2">
+          {list.map((r) => (
+            <Card key={r.id} className="p-4" data-testid="report">
+              <div className="flex flex-wrap items-center gap-2 text-sm text-neutral-500">
+                <span>{fmt.date(r.created_at)}</span>
+                {r.closed_at ? <Badge>{t('admin.reportClosed')}</Badge> : <Badge tone="warn">{t('admin.reportOpen')}</Badge>}
+                {r.reported?.status === 'disabled' && <Badge tone="danger">{t('admin.disabled')}</Badge>}
+              </div>
+              <p className="mt-2 text-sm">
+                <span className="text-neutral-500">{t('admin.reportedWho')}: </span>
+                <span className="font-semibold">{who(r.reported)}</span>
+              </p>
+              <p className="text-sm">
+                <span className="text-neutral-500">{t('admin.reportedBy')}: </span>
+                {who(r.reporter)}
+              </p>
+              <p className="mt-2 whitespace-pre-wrap break-words text-[15px]">{r.reason}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {r.reported && r.reported.id !== me.id && ['active', 'pending'].includes(r.reported.status) && (
+                  <Button size="sm" variant="danger-soft" icon="ban" onClick={() => setStatus(r.reported, 'disabled')}>
+                    {t('admin.disableAccount')}
+                  </Button>
+                )}
+                {r.reported?.status === 'disabled' && (
+                  <Button size="sm" variant="secondary" onClick={() => setStatus(r.reported, 'active')}>
+                    {t('admin.enableAccount')}
+                  </Button>
+                )}
+                {!r.closed_at && (
+                  <Button size="sm" variant="secondary" icon="check" onClick={() => act(() => api(`/api/admin/reports/${r.id}/close`, { method: 'POST' }))}>
+                    {t('admin.closeReport')}
+                  </Button>
+                )}
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
 
 const Loading = () => (
   <div className="flex justify-center p-10">

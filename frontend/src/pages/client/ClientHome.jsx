@@ -19,6 +19,7 @@ import useUi, { ask, toast } from '../../store/uiStore';
 import { useWeatherLookup } from '../../lib/weather/store';
 import { errorText } from '../../lib/errors';
 import ConnectProvider from '../../components/ConnectProvider';
+import Connection from '../../components/Connection';
 
 export function greetingKey(d = new Date()) {
   const h = d.getHours();
@@ -82,6 +83,7 @@ function LinkRequests() {
               <p className="font-semibold">{t('requests.title', { name: r.name })}</p>
               <p className="text-sm text-neutral-500">{t('requests.text')}</p>
             </div>
+            <Connection link={r.link} name={r.name} side="client" pending />
           </div>
           <div className="mt-3 flex gap-2">
             <Button size="sm" variant="secondary" className="flex-1" onClick={() => answer(r.link, false)} disabled={busy === r.link.id}>
@@ -283,6 +285,7 @@ export default function ClientHome() {
                         <Icon name="phone" size={18} />
                       </a>
                     )}
+                    <Connection link={d.link} name={d.name} side="client" />
                   </Card>
                 ))}
               </div>

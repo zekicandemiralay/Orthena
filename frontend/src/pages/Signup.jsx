@@ -162,6 +162,7 @@ export default function Signup() {
         </Check>
         {tried && !accept && <p className="-mt-2 text-xs text-rose-600">{t('signup.mustAccept')}</p>}
         {error && <AuthError>{error}</AuthError>}
+        <p className="text-xs leading-relaxed text-neutral-500">{t('connection.rules')}</p>
         <Button type="submit" size="lg" busy={!!phase} data-testid="signup-submit">
           {phase === 'check' ? t('signup.checking') : t('signup.create')}
         </Button>

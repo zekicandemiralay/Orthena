@@ -538,7 +538,8 @@
       "providers": "Hizmet verenler",
       "clients": "Müşteriler",
       "audit": "Kayıtlar",
-      "kvkk": "KVKK"
+      "kvkk": "KVKK",
+      "reports": "Şikayetler"
     },
     "clientsIntro": "Unutulan şifreyi sıfırlamak için müşteriyi bulun. Sıfırlama müşterinin tüm cihazlardaki oturumunu kapatır; müşteri yeni kodla yeni şifre belirler.",
     "searchClients": "Ad veya kullanıcı adı",
@@ -549,7 +550,18 @@
     "resetClientTitle": "Şifre sıfırlansın mı?",
     "resetClientMsg": "{{name}} tüm cihazlarda oturumdan çıkar ve yeni kodla yeni şifre belirler. Kodu yalnızca müşterinin kendisine verin.",
     "newCodeMsg": "{{name}} için yeni ilk giriş kodu; eskisi artık çalışmaz.",
-    "auditIntro": "Kim hangi kaydı açtı ya da değiştirdi, girişler, şifre sıfırlamaları ve onaylar — içeriklerin kendisi asla."
+    "auditIntro": "Kim hangi kaydı açtı ya da değiştirdi, girişler, şifre sıfırlamaları ve onaylar — içeriklerin kendisi asla.",
+    "reportsIntro": "Kullanıcıların birbirleri hakkında gönderdiği şikayetler. Gecikmeden inceleyin; gerekirse hesabı kapatın.",
+    "noReports": "Şikayet yok",
+    "reportOpen": "Açık",
+    "reportClosed": "İncelendi",
+    "reportedWho": "Şikayet edilen",
+    "reportedBy": "Şikayet eden",
+    "closeReport": "İncelendi olarak işaretle",
+    "disableAccount": "Hesabı kapat",
+    "enableAccount": "Hesabı yeniden aç",
+    "disableAccountMsg": "{{name}} oturumlardan çıkarılır ve giriş yapamaz.",
+    "enableAccountMsg": "{{name}} yeniden giriş yapabilir."
   },
   "notifications": {
     "none": "Bildirim yok",
@@ -635,6 +647,18 @@
     "client_joined": {
       "title": "Yeni müşteri",
       "body": "{{client}} bağlantınızla size katıldı"
+    },
+    "client_left": {
+      "title": "Bir müşteri bağlantıyı kesti",
+      "body": "{{client}} artık size bağlı değil. Gelecek randevu sayısı: {{upcoming}}"
+    },
+    "provider_removed": {
+      "title": "Bağlantı sona erdi",
+      "body": "{{provider}} bağlantınızı sona erdirdi"
+    },
+    "report_new": {
+      "title": "Yeni şikayet",
+      "body": "Yönetim bölümünden inceleyin"
     }
   },
   "reminders": {
@@ -829,7 +853,11 @@
     "invalid_link": "Bu bağlantı artık geçerli değil.",
     "cooldown": "Lütfen biraz bekleyip tekrar deneyin.",
     "daily_limit": "Bugünkü sınıra ulaşıldı. Yarın tekrar deneyin.",
-    "send_failed": "E-posta gönderilemedi. Biraz sonra tekrar deneyin."
+    "send_failed": "E-posta gönderilemedi. Biraz sonra tekrar deneyin.",
+    "blocked": "Bu müşteri eklenemiyor.",
+    "not_connected": "Bu bağlantı zaten sona ermiş.",
+    "report_reason": "Lütfen ne olduğunu yazın.",
+    "too_many_reports": "Bugün çok fazla şikayet gönderdiniz. Yarın tekrar deneyin."
   },
   "audit": {
     "oneClient": "Bu müşteri",
@@ -867,7 +895,11 @@
       "account_deleted": "Hesabını sildi",
       "account_expired": "Doğrulanmayan hesap silindi",
       "joined_via_link": "Bağlantıyla katıldı",
-      "join_link_renewed": "Bağlantısını yeniledi"
+      "join_link_renewed": "Bağlantısını yeniledi",
+      "link_ended": "Bağlantıyı sona erdirdi",
+      "link_blocked": "Bağlantıyı sona erdirip engelledi",
+      "report_sent": "Şikayet gönderdi",
+      "report_closed": "Bir şikayeti kapattı"
     },
     "op": {
       "create": "yeni",
@@ -1090,5 +1122,26 @@
     "deleteKept": "Bir hizmet verenin sizinle ilgili tuttuğu kayıtlar (randevular, ödemeler) o hizmet verenin işinin kaydıdır ve onun tarafından saklanır. Güvenlik kayıtları (kim ne zaman giriş yaptı) en fazla iki yıl tutulur; şifreli yedekler 30 gün içinde yenilenir.",
     "deleteNoApp": "Uygulamaya giremiyor musunuz?",
     "deleteNoAppText": "Hesabınızın e-posta adresinden bize yazın; hesabınızı sileriz:"
+  },
+  "connection": {
+    "options": "{{name}} için seçenekler",
+    "report": "Şikayet et",
+    "disconnect": "Bağlantıyı kes",
+    "removeClient": "Müşteriyi çıkar",
+    "block": "Engelle",
+    "disconnectMsg": "{{name}} ile bağlantınız sona erer; randevuları, notları, planları ve ödemeleri artık göremezsiniz. Hizmet veren kendi kayıtlarını saklar. Gelecek randevular kendiliğinden iptal edilmez; gerekiyorsa önce iptal edin.",
+    "removeMsg": "{{name}} artık sizin kayıtlarınızı göremez ve müşteri listenizden çıkar; takviminizdeki randevular kalır, yeniden eklerseniz kayıtlar geri gelir. Gelecek randevular kendiliğinden iptal edilmez; gerekiyorsa önce iptal edin.",
+    "blockRequestMsg": "{{name}} size bir daha istek gönderemez.",
+    "alsoBlock": "Ayrıca engelle",
+    "alsoBlockClientHint": "Size bir daha bağlantı isteği gönderemez.",
+    "alsoBlockProviderHint": "Bağlantınızı ya da QR kodunuzu kullanarak yeniden bağlanamaz.",
+    "ended": "Bağlantı sona erdi.",
+    "blocked": "Engellendi.",
+    "reportTitle": "{{name}}: şikayet",
+    "reason": "Ne oldu?",
+    "reasonHint": "Yalnızca Orthena yöneticisi görür.",
+    "send": "Gönder",
+    "reportSent": "Şikayetiniz iletildi. İnceleyeceğiz.",
+    "rules": "Devam ederek kullanım kurallarını kabul edersiniz: hakaret, taciz, tehdit, müstehcen veya hukuka aykırı içerik yazmak yasaktır. Rahatsız eden kişiyle bağlantınızı kesebilir, onu engelleyebilir ve şikayet edebilirsiniz; kurallara uymayan hesaplar kapatılır."
   }
 }

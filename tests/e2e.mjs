@@ -679,6 +679,43 @@ async function main() {
     await shot(page, '46-pro-new-client');
   });
 
+  await check('a client can report and disconnect; both are told, and the link connects them again', async () => {
+    const { page } = newbie;
+    await page.goto(`${WEB}/`, { waitUntil: 'load' });
+    await waitText(page, 'My providers', 10000);
+    await press(page, '[data-testid="connection-menu"]');
+    await shot(page, '49-client2-connection-menu');
+    await click(page, '[data-testid="connection-report"]');
+    await type(page, field('What happened?', 'textarea'), 'Rude message');
+    await click(page, '[data-testid="connection-report-send"]');
+    await waitText(page, 'Your report was sent');
+    await dialogsClosed(page);
+    // The administrator sees who reported whom.
+    await doc.goto(`${WEB}/settings/admin?tab=reports`, { waitUntil: 'load' });
+    await waitText(doc, 'Rude message', 15000);
+    await waitText(doc, 'Elif Yıldız');
+    await shot(doc, '50-admin-reports');
+
+    await press(page, '[data-testid="connection-menu"]');
+    await click(page, '[data-testid="connection-end"]');
+    await waitText(page, 'Also block');
+    await pause(400); // the dialog slides in
+    await noSideways(page, 'disconnect dialog');
+    await shot(page, '51-client2-disconnect');
+    await click(page, '[data-testid="connection-end-confirm"]');
+    await waitText(page, 'The connection has ended');
+    await noText(page, 'My providers', 10000);
+    await pro.page.goto(`${WEB}/notifications`, { waitUntil: 'load' });
+    await waitText(pro.page, 'A client disconnected', 15000);
+
+    await page.goto(S.joinUrl, { waitUntil: 'load' });
+    await click(page, '[data-testid="join-connect"]');
+    await page.waitForFunction(() => !location.pathname.startsWith('/j/'), { timeout: 15000 });
+    await page.goto(`${WEB}/`, { waitUntil: 'load' });
+    await waitText(page, 'My providers', 15000);
+    await waitText(page, 'Deniz Demir');
+  });
+
   await check('forgot password: a code by email, a new password, signed in', async () => {
     const { ctx, page } = await freshPage('forgot', true);
     await page.goto(`${WEB}/welcome`, { waitUntil: 'load' });

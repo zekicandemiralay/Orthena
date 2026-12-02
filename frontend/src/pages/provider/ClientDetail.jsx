@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { PageHeader, Page } from '../../components/AppShell';
 import { Avatar, Badge, Button, Card, VenueDot, EmptyState, Modal, PopupList, SectionTitle, Spinner } from '../../components/ui';
 import Icon from '../../components/Icons';
@@ -17,6 +17,7 @@ import { api } from '../../lib/api';
 import { errorText } from '../../lib/errors';
 import { recordView } from '../../lib/auditViews';
 import { openExternal } from '../../lib/native';
+import Connection from '../../components/Connection';
 import useUi, { ask, toast } from '../../store/uiStore';
 
 const TABS = ['overview', 'appointments', 'notes', 'plan', 'payments'];
@@ -120,6 +121,7 @@ function Overview({ link, profile, name }) {
   const venues = useVenues(me.id);
   const [editing, setEditing] = useState(false);
   const [picker, setPicker] = useState(false);
+  const navigate = useNavigate();
   const p = profile || {};
   const venue = venues.find((c) => c.id === link.venue_id);
 
@@ -184,6 +186,9 @@ function Overview({ link, profile, name }) {
             {link.provider_archived ? t('clients.unarchive') : t('clients.archive')}
           </Button>
           <p className="mt-2 text-xs text-neutral-500">{t('clients.archiveHint')}</p>
+          <div className="mt-4 border-t border-neutral-100 pt-4 dark:border-neutral-800">
+            <Connection link={link} name={name} side="provider" variant="buttons" onEnded={() => navigate('/clients')} />
+          </div>
         </Card>
       </div>
 

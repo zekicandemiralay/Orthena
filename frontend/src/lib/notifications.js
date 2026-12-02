@@ -60,7 +60,9 @@ export function notificationText(n, me = useAuthStore.getState().user) {
 export function notificationLink(n) {
   const p = n.params || {};
   if (p.appointment_id) return `/calendar?appointment=${encodeURIComponent(p.appointment_id)}`;
-  if (n.kind === 'link_request') return '/';
+  if (n.kind === 'link_request' || n.kind === 'provider_removed') return '/';
+  if (n.kind === 'client_left') return '/clients';
+  if (n.kind === 'report_new') return '/settings/admin?tab=reports';
   if (['link_accepted', 'client_activated', 'link_declined'].includes(n.kind) && p.client_id) return `/clients/${p.client_id}`;
   if (['payment_received', 'payplan_created', 'plan_created', 'note_shared'].includes(n.kind)) return '/records';
   if (n.kind === 'daily_summary') return '/calendar';

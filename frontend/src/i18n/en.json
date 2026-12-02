@@ -538,7 +538,8 @@
       "providers": "Providers",
       "clients": "Clients",
       "audit": "Audit log",
-      "kvkk": "KVKK"
+      "kvkk": "KVKK",
+      "reports": "Reports"
     },
     "clientsIntro": "Find a client to reset a forgotten password. A reset signs them out everywhere; they set a new password with the new code.",
     "searchClients": "Name or username",
@@ -549,7 +550,18 @@
     "resetClientTitle": "Reset the password?",
     "resetClientMsg": "{{name}} is signed out on every device and sets a new password with the new code. Give the code only to the client themself.",
     "newCodeMsg": "A new first sign-in code for {{name}}; the old one stops working.",
-    "auditIntro": "Who opened or changed which record, sign-ins, password resets and acknowledgements — never the contents themselves."
+    "auditIntro": "Who opened or changed which record, sign-ins, password resets and acknowledgements — never the contents themselves.",
+    "reportsIntro": "Reports people sent about each other. Look at them without delay and close the account if needed.",
+    "noReports": "No reports",
+    "reportOpen": "Open",
+    "reportClosed": "Handled",
+    "reportedWho": "Reported",
+    "reportedBy": "Reported by",
+    "closeReport": "Mark as handled",
+    "disableAccount": "Close account",
+    "enableAccount": "Reopen account",
+    "disableAccountMsg": "{{name}} is signed out everywhere and can’t sign in.",
+    "enableAccountMsg": "{{name}} can sign in again."
   },
   "notifications": {
     "none": "No notifications",
@@ -635,6 +647,18 @@
     "client_joined": {
       "title": "New client",
       "body": "{{client}} joined through your link"
+    },
+    "client_left": {
+      "title": "A client disconnected",
+      "body": "{{client}} is no longer connected to you. Upcoming appointments: {{upcoming}}"
+    },
+    "provider_removed": {
+      "title": "Connection ended",
+      "body": "{{provider}} ended your connection"
+    },
+    "report_new": {
+      "title": "New report",
+      "body": "Look at it under Administration"
     }
   },
   "reminders": {
@@ -829,7 +853,11 @@
     "invalid_link": "This link is no longer valid.",
     "cooldown": "Please wait a moment and try again.",
     "daily_limit": "Today's limit has been reached. Try again tomorrow.",
-    "send_failed": "The email couldn't be sent. Try again in a moment."
+    "send_failed": "The email couldn't be sent. Try again in a moment.",
+    "blocked": "This client can’t be added.",
+    "not_connected": "This connection has already ended.",
+    "report_reason": "Please say what happened.",
+    "too_many_reports": "Too many reports today. Try again tomorrow."
   },
   "audit": {
     "oneClient": "This client",
@@ -867,7 +895,11 @@
       "account_deleted": "Deleted their account",
       "account_expired": "Unconfirmed account removed",
       "joined_via_link": "Joined through a link",
-      "join_link_renewed": "Renewed their join link"
+      "join_link_renewed": "Renewed their join link",
+      "link_ended": "Ended a connection",
+      "link_blocked": "Ended a connection and blocked",
+      "report_sent": "Sent a report",
+      "report_closed": "Closed a report"
     },
     "op": {
       "create": "new",
@@ -1090,5 +1122,26 @@
     "deleteKept": "Records a provider keeps about you (appointments, payments) are that provider's business records and are kept by them. Security records (who signed in when) are kept for at most two years; encrypted backups are replaced within 30 days.",
     "deleteNoApp": "Can't open the app?",
     "deleteNoAppText": "Write to us from your account's email address and we'll delete it:"
+  },
+  "connection": {
+    "options": "Options for {{name}}",
+    "report": "Report",
+    "disconnect": "Disconnect",
+    "removeClient": "Remove client",
+    "block": "Block",
+    "disconnectMsg": "Your connection with {{name}} ends: you will no longer see their appointments, notes, plans and payments. They keep their own records. Upcoming appointments are not cancelled automatically; cancel them first if you need to.",
+    "removeMsg": "{{name}} will no longer see your records and leaves your client list; appointments stay in your calendar, and adding them again brings the records back. Upcoming appointments are not cancelled automatically; cancel them first if you need to.",
+    "blockRequestMsg": "{{name}} will not be able to send you requests again.",
+    "alsoBlock": "Also block",
+    "alsoBlockClientHint": "They can’t send you a new request.",
+    "alsoBlockProviderHint": "They can’t reconnect with your link or QR code.",
+    "ended": "The connection has ended.",
+    "blocked": "Blocked.",
+    "reportTitle": "Report {{name}}",
+    "reason": "What happened?",
+    "reasonHint": "Only the Orthena administrator sees this.",
+    "send": "Send",
+    "reportSent": "Your report was sent. We will look at it.",
+    "rules": "By continuing you accept the usage rules: no insults, harassment, threats, obscene or unlawful content. You can disconnect, block and report someone who bothers you; accounts that break the rules are closed."
   }
 }

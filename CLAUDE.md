@@ -27,6 +27,12 @@ Tauri 2 desktop = Orthena Pro). Port **4011** (backend 3011, dev 3911, e2e 39921
 - **Recovery by email code** (`/api/auth/reset/*`). Accounts without a confirmed email (created by a provider):
   admins reset them, like before. **Once a client has signed in, a provider can never reset their password**
   (`provider.js mayIssueCode`: non-admins only while `activated_at` is null) — account takeover.
+- **Ending, blocking, reporting** (stores require it; `routes/safety.js`, `components/Connection.jsx`): either side
+  ends a link (`status = 'ended'`, `ended_by`, `blocked_by`). The client's devices drop that business's rows
+  (`lib/sync.js dropEndedConnections`), the business keeps its history, nothing is auto-cancelled, and nothing it
+  does afterwards is announced to the ex-client (`engine.js notify`). Block: 'client' → the business can't send a
+  request; 'provider' → the join link is dead for them until the business asks again. Reports (`reports` table)
+  notify admins and email the KVKK contact / `SUPPORT_EMAIL`; Administration → Reports can disable accounts.
 - **Clients connect through the business's link / QR** (`/j/<token>`, `routes/join.js`, `client.js POST /join`,
   `links.via_link`), or the provider creates the account (QR + 6-digit code), or adds an existing client by
   username (client approves: `pending` → `active`). **Clients don't book themselves** in the first version.

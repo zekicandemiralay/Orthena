@@ -71,6 +71,10 @@ class Agent {
     return this.req('POST', url, body);
   }
 
+  patch(url, body = {}) {
+    return this.req('PATCH', url, body);
+  }
+
   async push(mutations) {
     const r = await this.post('/api/sync/push', { mutations });
     if (r.status !== 200) throw new Error(`push failed ${r.status} ${JSON.stringify(r.data)}`);

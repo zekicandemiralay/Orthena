@@ -131,6 +131,7 @@ export default function Consent() {
                 </Check>
               )}
             </Card>
+            <p className="px-1 text-xs leading-relaxed text-neutral-500">{t('connection.rules')}</p>
             <Button size="lg" busy={busy} disabled={!read || (provider && !terms)} onClick={accept} data-testid="consent-accept">
               {t('consent.accept')}
             </Button>

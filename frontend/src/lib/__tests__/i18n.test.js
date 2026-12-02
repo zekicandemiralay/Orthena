@@ -36,7 +36,7 @@ const DYNAMIC = {
     'code_renewed', 'activated', 'consent_given', 'data_export', 'client_created', 'provider_created', 'link_request',
     'link_accepted', 'link_declined', 'account_disabled', 'account_enabled', 'admin_granted', 'admin_revoked', 'privacy_settings',
     'signup', 'email_verified', 'email_changed', 'password_reset_email', 'account_deleted', 'account_expired', 'joined_via_link',
-    'join_link_renewed',
+    'join_link_renewed', 'link_ended', 'link_blocked', 'report_sent', 'report_closed',
   ],
   // Every error code the server sends (backend: code: '...').
   errors: [
@@ -45,6 +45,7 @@ const DYNAMIC = {
     'required', 'rate_limited', 'invalid_login', 'pending', 'wrong_kind', 'short', 'too_long', 'wrong_password', 'code_format',
     'no_match', 'expired', 'version_changed', 'network', 'unknown', 'challenge_failed', 'invalid_email', 'email_taken',
     'accept_required', 'wrong_code', 'verify_email', 'invalid_link', 'cooldown', 'daily_limit', 'send_failed',
+    'blocked', 'not_connected', 'report_reason', 'too_many_reports',
   ],
 };
 const NOTIF_KINDS = [
@@ -65,6 +66,9 @@ const NOTIF_KINDS = [
   'client_activated',
   'daily_summary',
   'client_joined',
+  'client_left',
+  'provider_removed',
+  'report_new',
 ];
 // Keys chosen with a ternary inside t(...), which the scan below can't see.
 const INDIRECT = [

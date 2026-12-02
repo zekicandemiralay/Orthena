@@ -127,7 +127,10 @@ const TABLES = {
     scope: { provider_id: F.ref(), client_id: F.ref() },
     server: {
       // removed: the client deleted their account (the provider keeps the history)
-      status: F.oneOf(['pending', 'active', 'declined', 'withdrawn', 'removed'], 'pending'),
+      // ended: one side ended the connection (routes/safety.js); the provider keeps the history
+      status: F.oneOf(['pending', 'active', 'declined', 'withdrawn', 'removed', 'ended'], 'pending'),
+      ended_by: F.oneOf(['', 'provider', 'client'], ''),
+      blocked_by: F.oneOf(['', 'provider', 'client'], ''), // who may not be reconnected by the other side
       client_username: F.text(64),
       client_activated: F.bool(0),
       created_by_provider: F.bool(0),

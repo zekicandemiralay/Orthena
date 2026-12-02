@@ -112,6 +112,11 @@ function makeCtx(db, user, effects, ip = null) {
     /** Create a notification for one account (never for the actor themself). */
     notify(recipientId, kind, params, priority = 'normal') {
       if (!recipientId || recipientId === user?.id) return;
+      // After a connection ended, what the business still does with its records is not announced to that client.
+      if (kind !== 'provider_removed' && params?.client_id === recipientId && params.provider_id) {
+        const ended = db.prepare("SELECT 1 FROM links WHERE provider_id = ? AND client_id = ? AND status = 'ended'").get(params.provider_id, recipientId);
+        if (ended) return;
+      }
       const row = createNotification(db, recipientId, kind, params, priority, user?.id || null);
       effects.notifications.push(row);
       effects.affected.add(recipientId);

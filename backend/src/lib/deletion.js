@@ -57,7 +57,8 @@ function deleteProvider(ctx, account) {
 function deleteClient(ctx, account) {
   ctx.touch('client_profiles', 'id = ?', [account.id], blank('client_profiles'));
   ctx.touch('appointment_notes', 'author_id = ? AND is_deleted = 0', [account.id], blank('appointment_notes'));
-  ctx.touch('links', "client_id = ? AND status IN ('pending', 'active')", [account.id], { status: 'removed' });
+  // Ended connections too: only then does the profile's tombstone still reach that business's devices.
+  ctx.touch('links', "client_id = ? AND status IN ('pending', 'active', 'ended')", [account.id], { status: 'removed' });
   anonymize(ctx.db, account);
 }
 

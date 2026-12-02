@@ -139,12 +139,13 @@ router.post('/links', (req, res) => {
   const existing = db.prepare('SELECT * FROM links WHERE provider_id = ? AND client_id = ?').get(req.user.id, client.id);
   if (existing?.status === 'active') return res.status(409).json({ error: 'Already your client.', code: 'already_linked' });
   if (existing?.status === 'pending') return res.status(409).json({ error: 'A request is already waiting for this client.', code: 'already_requested' });
+  if (existing?.blocked_by === 'client') return res.status(403).json({ error: 'This client can’t be added.', code: 'blocked' });
 
   const { result, effects } = runServerWrite(req.user, (ctx) => {
     let link;
     if (existing) {
       ctx.db
-        .prepare("UPDATE links SET status = 'pending', requested_at = ?, responded_at = '', seq = ?, client_activated = ? WHERE id = ?")
+        .prepare("UPDATE links SET status = 'pending', ended_by = '', blocked_by = '', requested_at = ?, responded_at = '', seq = ?, client_activated = ? WHERE id = ?")
         .run(nowIso(), nextSeq(), client.status === 'active' || client.activated_at ? 1 : 0, existing.id);
       link = ctx.db.prepare('SELECT * FROM links WHERE id = ?').get(existing.id);
     } else {

@@ -21,6 +21,9 @@ const T = {
     link_declined: ['Request declined', '{client} declined your request'],
     client_activated: ['Client signed in', '{client} activated their account'],
     client_joined: ['New client', '{client} joined through your link'],
+    client_left: ['A client disconnected', '{client} is no longer connected to you'],
+    provider_removed: ['Connection ended', '{provider} ended your connection'],
+    report_new: ['New report', 'Look at it under Administration'],
     daily_summary: ["Today's appointments: {count}", 'The first at {time}'],
     reason: ' — "{reason}"',
   },
@@ -41,6 +44,9 @@ const T = {
     link_declined: ['İstek reddedildi', '{client} isteğinizi reddetti'],
     client_activated: ['Müşteri giriş yaptı', '{client} hesabını etkinleştirdi'],
     client_joined: ['Yeni müşteri', '{client} bağlantınızla size katıldı'],
+    client_left: ['Bir müşteri bağlantıyı kesti', '{client} artık size bağlı değil'],
+    provider_removed: ['Bağlantı sona erdi', '{provider} bağlantınızı sona erdirdi'],
+    report_new: ['Yeni şikayet', 'Yönetim bölümünden inceleyin'],
     daily_summary: ['Bugün {count} randevu', 'İlki saat {time}'],
     reason: ' — "{reason}"',
   },
@@ -136,7 +142,9 @@ function generic(notification, { lang = 'tr', kind } = {}) {
 
 function urlFor(n, p) {
   if (p.appointment_id) return `/calendar?appointment=${encodeURIComponent(p.appointment_id)}`;
-  if (n.kind === 'link_request') return '/';
+  if (n.kind === 'link_request' || n.kind === 'provider_removed') return '/';
+  if (n.kind === 'client_left') return '/clients';
+  if (n.kind === 'report_new') return '/settings/admin?tab=reports';
   if (n.kind === 'daily_summary') return '/calendar';
   if (n.kind === 'client_joined' && p.client_id) return `/clients/${p.client_id}`;
   return '/notifications';

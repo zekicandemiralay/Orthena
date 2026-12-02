@@ -121,6 +121,26 @@ async function applyRemote(table, row) {
   return db[table].put(overlay(row, fields, fts));
 }
 
+// Rows of a business that go away from a client's device when the connection ends.
+const SHARED_BY_PROVIDER = ['venues', 'appointments', 'appointment_notes', 'client_notes', 'plans', 'plan_items', 'payment_plans', 'payments'];
+
+/**
+ * A connection this client's side of which has ended: the server stops sending
+ * that business's rows, but the copies already here must go too. (The business
+ * keeps its own; reconnecting sends everything again.)
+ */
+async function dropEndedConnections(links) {
+  const me = await getMeta('account_id');
+  const gone = new Set(links.filter((l) => l.status === 'ended' && l.client_id === me).map((l) => l.provider_id));
+  if (!gone.size) return;
+  for (const t of SHARED_BY_PROVIDER) {
+    const ids = await db[t].filter((r) => gone.has(r.provider_id)).primaryKeys();
+    await db[t].bulkDelete(ids);
+    await db.outbox.bulkDelete(ids.map((id) => `${t}:${id}`));
+  }
+  await db.provider_profiles.bulkDelete([...gone]);
+}
+
 async function pullChanges() {
   let changed = false;
   for (let guard = 0; guard < 200; guard++) {
@@ -145,6 +165,7 @@ async function pullChanges() {
         for (const row of rows) await applyRemote(table, normalize(row));
         if (rows.length) changed = true;
       }
+      await dropEndedConnections(data.rows.links || []);
       await setMeta('cursor', data.cursor);
       await setMeta('epoch', data.epoch);
     });

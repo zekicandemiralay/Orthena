@@ -61,13 +61,15 @@ router.post('/join', (req, res) => {
   if (!provider || !A.isTrusted(provider)) return res.status(404).json({ error: 'This link is no longer valid.', code: 'invalid_link' });
   const existing = db.prepare('SELECT * FROM links WHERE provider_id = ? AND client_id = ? AND is_deleted = 0').get(provider.id, req.user.id);
   if (existing?.status === 'active') return res.json({ ok: true, already: true, provider_id: provider.id });
+  // Blocked by the business: answered like any dead link.
+  if (existing?.blocked_by === 'provider') return res.status(404).json({ error: 'This link is no longer valid.', code: 'invalid_link' });
 
   const { effects } = runServerWrite(
     req.user,
     (ctx) => {
       if (existing) {
         ctx.db
-          .prepare("UPDATE links SET status = 'active', via_link = 1, responded_at = ?, seq = ? WHERE id = ?")
+          .prepare("UPDATE links SET status = 'active', ended_by = '', blocked_by = '', via_link = 1, responded_at = ?, seq = ? WHERE id = ?")
           .run(nowIso(), nextSeq(), existing.id);
         markRequestRead(ctx.db, existing);
       } else {

@@ -46,6 +46,7 @@ function prune(nowSecs = Math.floor(Date.now() / 1000)) {
     out.notificationsDeleted = db.prepare('DELETE FROM notifications WHERE is_deleted = 1 AND created_at < ?').run(iso(nowSecs - 400 * DAY)).changes;
 
     out.audit = db.prepare('DELETE FROM audit_log WHERE at < ?').run(iso(nowSecs - auditKeep)).changes;
+    out.reports = db.prepare('DELETE FROM reports WHERE closed_at IS NOT NULL AND created_at < ?').run(iso(nowSecs - auditKeep)).changes;
   })();
   // Signed up but never confirmed the email address within a week: removed
   // (also frees the address and the username). An account that confirmed an address once is
