@@ -186,12 +186,20 @@ async function main() {
   const venueByName = (n) => (rows.venues || []).find((v) => v.name === n);
   const venueMuts = [];
   const studio = venueByName('Demo Studio') || { id: uuid(), isNew: true };
-  if (studio.isNew) venueMuts.push(mut('venues', studio.id, { name: 'Demo Studio', address: 'Moda, Kadıköy, Istanbul', color: '#0d9488', sort_order: 0 }));
+  if (studio.isNew) venueMuts.push(mut('venues', studio.id, { name: 'Demo Studio', address: 'Moda, Kadıköy, Istanbul', color: '#7e22ce', sort_order: 0 }));
   const online = venueByName('Online') || { id: uuid(), isNew: true };
-  if (online.isNew) venueMuts.push(mut('venues', online.id, { name: 'Online', color: '#7c3aed', sort_order: 1 }));
+  if (online.isNew) venueMuts.push(mut('venues', online.id, { name: 'Online', color: '#ea580c', sort_order: 1 }));
   if (venueMuts.length) {
     await pro.push(venueMuts);
     log('locations added');
+  }
+  // Locations made by an earlier run keep their old colours otherwise (the brand colour changed).
+  const recolor = [];
+  if (!studio.isNew && studio.color !== '#7e22ce') recolor.push(mut('venues', studio.id, { color: '#7e22ce' }));
+  if (!online.isNew && online.color !== '#ea580c') recolor.push(mut('venues', online.id, { color: '#ea580c' }));
+  if (recolor.length) {
+    await pro.push(recolor);
+    log('location colours updated');
   }
   const venueId = { studio: studio.id, online: online.id };
 

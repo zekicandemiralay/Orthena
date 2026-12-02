@@ -11,7 +11,7 @@ export function QrCode({ text, size = 220, className = '' }) {
   const [svg, setSvg] = useState('');
   useEffect(() => {
     let alive = true;
-    QRCode.toString(text, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#0c1114', light: '#ffffff' } })
+    QRCode.toString(text, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#0a0a0a', light: '#ffffff' } })
       .then((s) => alive && setSvg(s))
       .catch(() => alive && setSvg(''));
     return () => {

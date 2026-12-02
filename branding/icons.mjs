@@ -1,7 +1,7 @@
 // The app icons, drawn here as SVG and rendered to every PNG the apps need:
 //
-//   Orthena      (clients)     teal background
-//   Orthena Pro  (businesses)  dark slate background
+//   Orthena      (clients)     purple background
+//   Orthena Pro  (businesses)  dark aubergine background
 //
 // A calendar page with a check mark and a small clock: appointments, kept.
 // Run after changing the design (needs Chrome and tests/node_modules):
@@ -39,18 +39,18 @@ const CHROME =
 
 const THEMES = {
   client: {
-    bg1: "#2dd4bf",
-    bg2: "#0f766e",
-    header: "#0d9488",
-    rings: "#115e59",
-    check: "#0d9488",
+    bg1: "#a855f7",
+    bg2: "#5b21b6",
+    header: "#7e22ce",
+    rings: "#581c87",
+    check: "#7e22ce",
   },
   pro: {
-    bg1: "#334155",
-    bg2: "#0b1220",
-    header: "#14b8a6",
-    rings: "#0f766e",
-    check: "#0d9488",
+    bg1: "#42384f",
+    bg2: "#0f0b14",
+    header: "#a855f7",
+    rings: "#6b21a8",
+    check: "#7e22ce",
   },
 };
 

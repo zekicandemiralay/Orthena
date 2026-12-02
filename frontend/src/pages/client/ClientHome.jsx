@@ -123,7 +123,7 @@ function NextAppointment({ a, dir }) {
 
   return (
     <Card className="overflow-hidden">
-      <div className="bg-gradient-to-br from-accent to-teal-700 p-5 text-white">
+      <div className="bg-gradient-to-br from-accent to-purple-900 p-5 text-white">
         <div className="flex items-center justify-between">
           <span className="text-sm font-medium text-white/85">{t('home.nextAppointment')}</span>
           <Badge className="!bg-white/20 !text-white">{when}</Badge>

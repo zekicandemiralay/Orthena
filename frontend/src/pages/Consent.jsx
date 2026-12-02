@@ -18,7 +18,7 @@ import DocText from '../components/DocText';
 function Check({ checked, onChange, children, id }) {
   return (
     <label htmlFor={id} className="flex cursor-pointer items-start gap-3 rounded-xl p-2 hover:bg-neutral-50 dark:hover:bg-neutral-800/50">
-      <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 h-5 w-5 flex-shrink-0 rounded border-neutral-300 accent-teal-600" />
+      <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 h-5 w-5 flex-shrink-0 rounded border-neutral-300 accent-purple-700" />
       <span className="text-[15px] leading-snug">{children}</span>
     </label>
   );
@@ -90,7 +90,7 @@ export default function Consent() {
   }
 
   return (
-    <div className="min-h-full bg-gradient-to-b from-teal-50 to-white pb-16 dark:from-neutral-950 dark:to-neutral-950">
+    <div className="min-h-full bg-gradient-to-b from-purple-50 to-white pb-16 dark:from-neutral-950 dark:to-neutral-950">
       <div className="mx-auto flex max-w-2xl flex-col gap-4 px-4 pt-8" style={{ paddingTop: 'calc(2rem + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)))' }}>
         <div className="flex items-center gap-3">
           <img src={provider ? '/logo-pro.png' : '/logo.png'} alt="" className="h-12 w-12 rounded-2xl shadow-soft" />
@@ -117,7 +117,7 @@ export default function Consent() {
         ) : (
           <>
             {status?.given_version && status.given_version !== texts.version && (
-              <p className="rounded-xl bg-sky-50 px-3 py-2.5 text-sm text-sky-800 dark:bg-sky-500/10 dark:text-sky-200">{t('consent.updated')}</p>
+              <p className="rounded-xl bg-purple-50 px-3 py-2.5 text-sm text-purple-900 dark:bg-purple-500/10 dark:text-purple-200">{t('consent.updated')}</p>
             )}
             <TextBox title={t('consent.noticeTitle')} text={texts.notice[lang]} />
             {provider && <TextBox title={t('consent.termsTitle')} text={texts.terms[lang]} />}

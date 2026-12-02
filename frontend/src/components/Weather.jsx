@@ -19,12 +19,12 @@ const isClear = (code) => code === 0 || code === 1;
 const isWet = (code) => code >= 51;
 
 function skin(code, isDay) {
-  if (!isDay) return 'from-indigo-900 via-slate-800 to-slate-900';
-  if (code == null) return 'from-teal-500 to-sky-600';
-  if (isClear(code)) return 'from-sky-400 via-sky-500 to-teal-500';
-  if (code >= 95) return 'from-slate-600 via-slate-700 to-indigo-800';
-  if (isWet(code)) return 'from-slate-500 via-sky-700 to-slate-700';
-  return 'from-sky-500 via-slate-500 to-teal-600';
+  if (!isDay) return 'from-purple-950 via-neutral-900 to-neutral-950';
+  if (code == null) return 'from-purple-600 to-fuchsia-700';
+  if (isClear(code)) return 'from-orange-400 via-orange-500 to-rose-500';
+  if (code >= 95) return 'from-neutral-600 via-neutral-700 to-purple-900';
+  if (isWet(code)) return 'from-neutral-500 via-purple-700 to-neutral-700';
+  return 'from-neutral-400 via-neutral-500 to-purple-600';
 }
 
 /** The home screen's weather: now, today's range, and the next hours. */
@@ -39,7 +39,7 @@ export function WeatherCard({ className = '' }) {
 
   if (!w.loc) {
     return (
-      <div className={`flex items-center gap-4 rounded-3xl bg-gradient-to-br from-teal-500 to-sky-600 p-5 text-white shadow-soft ${className}`}>
+      <div className={`flex items-center gap-4 rounded-3xl bg-gradient-to-br from-purple-600 to-fuchsia-700 p-5 text-white shadow-soft ${className}`}>
         <WeatherIcon icon="cloud-sun" size={52} className="text-white/90" />
         <div className="min-w-0 flex-1">
           <p className="font-semibold">{t('weather.title')}</p>

@@ -61,7 +61,7 @@ function PlanCard({ plan, items, editable, onEdit }) {
   return (
     <Card className="overflow-hidden">
       <div className="flex items-start gap-3 p-4">
-        <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-300">
+        <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl bg-fuchsia-50 text-fuchsia-600 dark:bg-fuchsia-500/15 dark:text-fuchsia-300">
           <Icon name="clipboard" size={22} />
         </span>
         <div className="min-w-0 flex-1">

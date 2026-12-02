@@ -73,8 +73,8 @@ function deleteBody(p, contact) {
 }
 
 const CSS = `
-:root{color-scheme:light dark;--bg:#fafafa;--card:#fff;--text:#1f2937;--muted:#6b7280;--line:#e5e7eb;--accent:#0d9488}
-@media (prefers-color-scheme:dark){:root{--bg:#0a0a0a;--card:#171717;--text:#e5e7eb;--muted:#9ca3af;--line:#262626;--accent:#2dd4bf}}
+:root{color-scheme:light dark;--bg:#fafafa;--card:#fff;--text:#1f2937;--muted:#6b7280;--line:#e5e7eb;--accent:#7e22ce}
+@media (prefers-color-scheme:dark){:root{--bg:#0a0a0a;--card:#171717;--text:#e5e7eb;--muted:#9ca3af;--line:#262626;--accent:#c084fc}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
 .wrap{max-width:46rem;margin:0 auto;padding:1.25rem 1rem 4rem}

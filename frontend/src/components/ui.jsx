@@ -326,7 +326,7 @@ export function Badge({ children, tone = 'neutral', className = '', icon }) {
     danger: 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
     warn: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
     ok: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
-    info: 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300',
+    info: 'bg-fuchsia-50 text-fuchsia-700 dark:bg-fuchsia-500/15 dark:text-fuchsia-300',
   };
   return (
     <span className={cx('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium', tones[tone], className)}>
@@ -358,7 +358,7 @@ export function EmptyState({ icon = 'info', title, text, action, className = '' 
   );
 }
 
-const AVATAR_TONES = ['bg-teal-600', 'bg-sky-600', 'bg-indigo-500', 'bg-violet-500', 'bg-rose-500', 'bg-amber-600', 'bg-emerald-600', 'bg-cyan-600'];
+const AVATAR_TONES = ['bg-purple-600', 'bg-fuchsia-600', 'bg-rose-500', 'bg-orange-500', 'bg-amber-600', 'bg-pink-600', 'bg-violet-500', 'bg-stone-600'];
 
 export function Avatar({ name, photo, size = 40, className = '', ring }) {
   const tone = AVATAR_TONES[[...(name || '?')].reduce((a, c) => a + c.charCodeAt(0), 0) % AVATAR_TONES.length];
@@ -514,5 +514,5 @@ export function PickerField({ label, optional, placeholder, display, leading, on
 }
 
 export const VenueDot = ({ color, size = 10 }) => (
-  <span className="inline-block flex-shrink-0 rounded-full" style={{ width: size, height: size, background: color || '#0d9488' }} />
+  <span className="inline-block flex-shrink-0 rounded-full" style={{ width: size, height: size, background: color || '#7e22ce' }} />
 );

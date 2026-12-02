@@ -124,7 +124,7 @@ public class NotifyWorker extends Worker {
         String body = it.optString("body", "");
         NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, important ? "important" : "updates")
                 .setSmallIcon(R.drawable.ic_stat_notify)
-                .setColor(0xFF0D9488)
+                .setColor(0xFF7E22CE)
                 .setContentTitle(title)
                 .setContentText(body)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(body))

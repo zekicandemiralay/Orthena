@@ -5,21 +5,21 @@ export default {
   theme: {
     extend: {
       colors: {
-        // The app's own identity: a calm client teal, with cool greys.
-        accent: { DEFAULT: '#0d9488', dark: '#0f766e', light: '#2dd4bf', soft: '#0d94881a' },
+        // The app's own identity: a deep purple, with true (untinted) greys.
+        accent: { DEFAULT: '#7e22ce', dark: '#6b21a8', light: '#c084fc', soft: '#7e22ce1a' },
         neutral: {
-          50: '#f5f8f9',
-          100: '#edf1f3',
-          200: '#dfe6e9',
-          300: '#c6d1d6',
-          400: '#91a1a9',
-          500: '#64747d',
-          600: '#4a5860',
-          700: '#36424a',
-          800: '#222b31',
-          850: '#1a2126',
-          900: '#141a1e',
-          950: '#0c1114',
+          50: '#fafafa',
+          100: '#f5f5f5',
+          200: '#e5e5e5',
+          300: '#d4d4d4',
+          400: '#a3a3a3',
+          500: '#737373',
+          600: '#525252',
+          700: '#404040',
+          800: '#262626',
+          850: '#1c1c1c',
+          900: '#171717',
+          950: '#0a0a0a',
         },
       },
       fontFamily: {

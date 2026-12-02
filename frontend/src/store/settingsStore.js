@@ -35,7 +35,7 @@ export function applyTheme(theme) {
   const dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.classList.toggle('dark', dark);
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', dark ? '#0c1114' : '#ffffff');
+  if (meta) meta.setAttribute('content', dark ? '#0a0a0a' : '#ffffff');
 }
 
 const useSettings = create((set, get) => ({

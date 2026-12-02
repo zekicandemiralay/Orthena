@@ -13,7 +13,7 @@
   "plugins": {
     "LocalNotifications": {
       "smallIcon": "ic_stat_notify",
-      "iconColor": "#0d9488"
+      "iconColor": "#7e22ce"
     },
     "PushNotifications": {
       "presentationOptions": []

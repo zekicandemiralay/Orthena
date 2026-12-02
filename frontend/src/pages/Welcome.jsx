@@ -42,9 +42,9 @@ export function AuthFrame({ children, wide, kind }) {
   const { t } = useTranslation();
   const pro = APP_ROLE === 'pro' || (APP_ROLE === 'both' && kind === 'provider');
   return (
-    <div className="relative flex min-h-full flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-teal-50 via-white to-sky-50 px-4 py-10 dark:from-neutral-950 dark:via-neutral-950 dark:to-teal-950/40">
-      <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-teal-300/30 blur-3xl dark:bg-teal-500/10" />
-      <div className="pointer-events-none absolute -bottom-32 -right-20 h-80 w-80 rounded-full bg-sky-300/30 blur-3xl dark:bg-sky-500/10" />
+    <div className="relative flex min-h-full flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-purple-50 via-white to-fuchsia-50 px-4 py-10 dark:from-neutral-950 dark:via-neutral-950 dark:to-purple-950/40">
+      <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-purple-300/30 blur-3xl dark:bg-purple-500/10" />
+      <div className="pointer-events-none absolute -bottom-32 -right-20 h-80 w-80 rounded-full bg-fuchsia-300/30 blur-3xl dark:bg-fuchsia-500/10" />
       <div className="absolute right-3 top-3" style={{ marginTop: 'var(--safe-area-inset-top, env(safe-area-inset-top, 0px))' }}>
         <LanguageSwitch />
       </div>

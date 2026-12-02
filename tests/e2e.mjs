@@ -894,7 +894,7 @@ async function main() {
         const venue = pulled.rows.venues.find((v) => !v.is_deleted).id;
         const ali = pulled.rows.client_profiles.find((c) => c.first_name === 'Ali' && c.last_name === 'Veli').id;
         const online = id();
-        await post('/api/sync/push', { mutations: [{ table: 'venues', id: online, fields: { name: 'Online', color: '#7c3aed', sort_order: 1 } }] });
+        await post('/api/sync/push', { mutations: [{ table: 'venues', id: online, fields: { name: 'Online', color: '#ea580c', sort_order: 1 } }] });
         const people = [
           ['zeynep.arslan', 'Zeynep', 'Arslan'],
           ['mehmet.ozturk', 'Mehmet', 'Öztürk'],

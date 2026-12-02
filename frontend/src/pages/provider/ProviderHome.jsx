@@ -17,7 +17,7 @@ function Stat({ icon, label, value, tone = 'accent', onClick }) {
   const tones = {
     accent: 'bg-accent-soft text-accent dark:bg-accent/15 dark:text-accent-light',
     rose: 'bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300',
-    sky: 'bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-300',
+    plum: 'bg-fuchsia-50 text-fuchsia-600 dark:bg-fuchsia-500/15 dark:text-fuchsia-300',
     amber: 'bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300',
   };
   return (
@@ -100,7 +100,7 @@ export default function ProviderHome() {
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat icon="calendar" label={t('home.statToday')} value={activeToday.length} onClick={() => navigate('/calendar')} />
-        <Stat icon="columns" tone="sky" label={t('home.statWeek')} value={week.filter((a) => a.status !== 'cancelled').length} onClick={() => navigate('/calendar')} />
+        <Stat icon="columns" tone="plum" label={t('home.statWeek')} value={week.filter((a) => a.status !== 'cancelled').length} onClick={() => navigate('/calendar')} />
         <Stat icon="users" tone="amber" label={t('home.statClients')} value={clients.filter((p) => p.link.status === 'active').length} onClick={() => navigate('/clients')} />
         <Stat icon="wallet" tone="rose" label={t('home.statOverdue')} value={overdue.length} onClick={() => navigate('/clients')} />
       </div>

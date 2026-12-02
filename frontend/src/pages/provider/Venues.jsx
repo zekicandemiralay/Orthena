@@ -7,7 +7,7 @@ import { useVenues, useMe, useClients } from '../../lib/hooks';
 import { deleteRow, saveVenue } from '../../lib/data';
 import { ask } from '../../store/uiStore';
 
-const COLORS = ['#0d9488', '#0284c7', '#4f46e5', '#7c3aed', '#db2777', '#e11d48', '#ea580c', '#ca8a04', '#16a34a', '#475569'];
+const COLORS = ['#7e22ce', '#db2777', '#e11d48', '#ea580c', '#ca8a04', '#475569', '#0284c7', '#4f46e5', '#16a34a', '#0d9488'];
 
 /** The provider's venues — the list clients pick "where am I treated" from. */
 export default function Venues() {

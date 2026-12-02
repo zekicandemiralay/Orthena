@@ -14,7 +14,7 @@ import DocText from '../components/DocText';
 function Check({ id, checked, onChange, children }) {
   return (
     <label htmlFor={id} className="flex cursor-pointer items-start gap-2.5 text-sm leading-snug">
-      <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 h-5 w-5 flex-shrink-0 accent-teal-600" />
+      <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 h-5 w-5 flex-shrink-0 accent-purple-700" />
       <span>{children}</span>
     </label>
   );

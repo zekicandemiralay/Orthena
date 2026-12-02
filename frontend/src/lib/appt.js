@@ -20,4 +20,4 @@ export function conflicts(list, { id, start, end }) {
 export const minutesBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 60000);
 
 /** The colour an appointment is drawn in: its own, else its venue's, else the accent. */
-export const apptColor = (a, venues) => a.color || venues?.get?.(a.venue_id)?.color || '#0d9488';
+export const apptColor = (a, venues) => a.color || venues?.get?.(a.venue_id)?.color || '#7e22ce';

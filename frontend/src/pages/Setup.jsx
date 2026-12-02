@@ -22,7 +22,7 @@ export default function Setup() {
 
 function Frame({ title, intro, children }) {
   return (
-    <div className="min-h-full bg-gradient-to-b from-teal-50 to-white pb-16 dark:from-neutral-950 dark:to-neutral-950">
+    <div className="min-h-full bg-gradient-to-b from-purple-50 to-white pb-16 dark:from-neutral-950 dark:to-neutral-950">
       <div className="mx-auto max-w-2xl px-4 pt-8" style={{ paddingTop: 'calc(2rem + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)))' }}>
         <div className="mb-6 flex items-center gap-3">
           <img src="/logo.png" alt="" className="h-12 w-12 rounded-2xl shadow-soft" />
@@ -166,7 +166,7 @@ function ProviderSetupForm({ profile, hasVenues, onDone, me, t }) {
     setBusy(true);
     const changed = Object.fromEntries(Object.entries(v).filter(([k, x]) => (profile[k] ?? '') !== x));
     await saveProfile('provider', me.id, { ...changed, completed_at: serverIso() });
-    if (!hasVenues && venue.name.trim()) await saveVenue(me.id, { name: venue.name.trim(), address: venue.address.trim(), color: '#0d9488', sort_order: 0 });
+    if (!hasVenues && venue.name.trim()) await saveVenue(me.id, { name: venue.name.trim(), address: venue.address.trim(), color: '#7e22ce', sort_order: 0 });
     setBusy(false);
     onDone();
   }
