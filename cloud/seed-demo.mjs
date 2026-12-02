@@ -328,7 +328,18 @@ async function main() {
     log('payment plan added');
   }
 
-  // 7. Check it from both sides.
+  // 7. Every booking above alerted the client: leave two unread alerts per account, not dozens.
+  for (const c of [pro, client]) {
+    const unread = ((await c.pullAll()).notifications || []).filter((n) => !n.read_at).sort((a, b) => b.seq - a.seq);
+    const now = new Date().toISOString();
+    const read = unread.slice(2).map((n) => mut('notifications', n.id, { read_at: now }));
+    if (read.length) {
+      await c.push(read);
+      log(`${read.length} old alerts of ${c.label} marked as read`);
+    }
+  }
+
+  // 8. Check it from both sides.
   rows = await pro.pullAll();
   const seen = await client.pullAll();
   const future = (rows.appointments || []).filter((a) => Date.parse(a.start) > Date.now() && a.status === 'scheduled').length;
