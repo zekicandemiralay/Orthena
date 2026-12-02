@@ -40,3 +40,6 @@ export const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{1,30}[a-z0-9]$/;
 
 /** Light check: something@something.tld */
 export const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v || '');
+
+/** May this person act as an administrator now (two-step sign-in included)? */
+export const canAdmin = (me) => !!me?.is_admin && me.admin_2fa !== 'setup' && me.admin_2fa !== 'verify';

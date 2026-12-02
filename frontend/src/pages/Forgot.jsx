@@ -45,9 +45,9 @@ export default function Forgot() {
     setBusy(true);
     setError('');
     try {
-      await completeReset(email.trim(), code, pw);
+      const result = await completeReset(email.trim(), code, pw);
       toast(t('forgot.done'), { kind: 'success' });
-      navigate('/', { replace: true });
+      navigate(result?.signin ? '/welcome' : '/', { replace: true });
     } catch (ex) {
       setError(errorText(t, ex, t('auth.needsConnection')));
     } finally {

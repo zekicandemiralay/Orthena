@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 import puppeteer from 'puppeteer-core';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -586,6 +587,38 @@ async function main() {
     if (exported.username !== 'ali.veli' || !exported.appointments || exported.again !== 410) throw new Error(JSON.stringify(exported));
   });
 
+  // The server's own code generator plays the administrator's authenticator app.
+  const totp = createRequire(import.meta.url)(path.join(ROOT, 'backend', 'src', 'lib', 'totp.js'));
+  let lastStep = 0;
+  async function adminCode() {
+    // A code works once: take the next one when this one was used already.
+    while (lastStep + 1 > totp.stepOf() + 1) await pause(1000);
+    lastStep = Math.max(totp.stepOf(), lastStep + 1);
+    return totp.codeAt(S.totpSecret, lastStep);
+  }
+  /** The second step of an administrator's sign-in. */
+  async function secondStep(page, signIn) {
+    await page.waitForSelector('[data-testid="two-step-code"]', { timeout: 10000 });
+    await type(page, '[data-testid="two-step-code"]', await adminCode());
+    await click(page, btn(signIn));
+  }
+
+  await check('Administration asks the admin to set up two-step sign-in first', async () => {
+    await doc.goto(`${WEB}/settings/admin`, { waitUntil: 'load' });
+    await doc.waitForSelector('[data-testid="two-step-setup"]', { timeout: 10000 });
+    await type(doc, field('Current password'), 'admin-pass-1');
+    await click(doc, '[data-testid="two-step-start"]');
+    const el = await doc.waitForSelector('[data-testid="totp-secret"]', { timeout: 10000 });
+    S.totpSecret = (await el.evaluate((e) => e.textContent)).trim();
+    await shot(doc, '22-admin-two-step-scan');
+    await type(doc, '[data-testid="two-step-enter"]', await adminCode());
+    await click(doc, '[data-testid="two-step-enable"]');
+    await doc.waitForSelector('[data-testid="recovery-codes"]', { timeout: 10000 });
+    await shot(doc, '22b-admin-recovery-codes');
+    await click(doc, '[data-testid="two-step-done"]');
+    await waitText(doc, 'Providers', 10000);
+  });
+
   await check('admin: clients (password reset), the audit log and the KVKK texts', async () => {
     await doc.goto(`${WEB}/settings/admin?tab=clients`, { waitUntil: 'load' });
     await doc.waitForSelector('[data-client="ali.veli"]', { timeout: 10000 });
@@ -812,6 +845,7 @@ async function main() {
     await type(phone, field('Email or username'), 'admin');
     await type(phone, field('Password'), 'admin-pass-1');
     await click(phone, btn('Sign in'));
+    await secondStep(phone, 'Sign in');
     await waitText(phone, "Today's schedule", 15000);
     await noSideways(phone, 'provider home (phone)');
     await shot(phone, '26-provider-phone-home');
@@ -916,6 +950,7 @@ async function main() {
     await type(desk, field('E-posta veya kullanıcı adı'), 'admin');
     await type(desk, field('Şifre'), 'admin-pass-1');
     await click(desk, btn('Giriş yap'));
+    await secondStep(desk, 'Giriş yap');
     await waitText(desk, 'Güncelleme var — v1.0.5', 20000);
     await shot(desk, '22-desktop-update-banner');
     const before = await desk.evaluate(() => window.__opened.length);

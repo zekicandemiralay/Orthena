@@ -84,6 +84,8 @@ export default function Welcome() {
   const [kind, setKind] = useAuthKind();
   const [username, setUsername] = useState(params.get('email') || '');
   const [password, setPassword] = useState('');
+  const [needCode, setNeedCode] = useState(false); // two-step sign-in
+  const [code, setCode] = useState('');
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
@@ -99,7 +101,7 @@ export default function Welcome() {
     setError(null);
     setBusy(true);
     try {
-      await login(roleKind || kind, username.trim(), password);
+      await login(roleKind || kind, username.trim(), password, needCode ? code.trim() : undefined);
       navigate('/', { replace: true });
     } catch (err) {
       if (isNetworkError(err)) setError({ text: t('auth.needsConnection') });
@@ -108,10 +110,12 @@ export default function Welcome() {
         // A phone app is for one side only: point to the other app.
         if (roleKind) setError({ text: t(other === 'provider' ? 'auth.useProApp' : 'auth.useClientApp') });
         else setError({ text: t(other === 'provider' ? 'auth.isProviderAccount' : 'auth.isClientAccount'), switchTo: other });
-      } else if (err.code === 'pending') setError({ text: t('auth.notActivated'), activate: true });
+      } else if (err.code === 'two_step_code') setNeedCode(true);
+      else if (err.code === 'two_step_wrong') setError({ text: t('errors.two_step_wrong') });
       else if (err.status === 429) setError({ text: t('auth.tooMany') });
       else if (err.status === 403) setError({ text: t('auth.disabled') });
-      else setError({ text: t('auth.invalid') });
+      // The server doesn't say whether the account exists or is still waiting for its first sign-in.
+      else setError({ text: t('auth.invalid'), activate: true });
     } finally {
       setBusy(false);
     }
@@ -133,6 +137,18 @@ export default function Welcome() {
           autoFocus
         />
         <PasswordInput label={t('auth.password')} value={password} onChange={(e) => setPassword(e.target.value)} />
+        {needCode && (
+          <Input
+            label={t('twoStep.codeLabel')}
+            hint={t('twoStep.codeHint')}
+            value={code}
+            onChange={(e) => setCode(e.target.value.slice(0, 11))}
+            autoComplete="one-time-code"
+            autoCapitalize="characters"
+            autoFocus
+            data-testid="two-step-code"
+          />
+        )}
         <Link to={`/forgot${username.includes('@') ? `?email=${encodeURIComponent(username.trim())}` : ''}`} className="-mt-1 self-end text-sm font-medium text-accent hover:underline">
           {t('auth.forgot')}
         </Link>
@@ -151,7 +167,7 @@ export default function Welcome() {
             )}
           </AuthError>
         )}
-        <Button type="submit" size="lg" className="mt-1" busy={busy} disabled={!username.trim() || !password}>
+        <Button type="submit" size="lg" className="mt-1" busy={busy} disabled={!username.trim() || !password || (needCode && code.trim().length < 6)}>
           {t('auth.signIn')}
         </Button>
       </form>

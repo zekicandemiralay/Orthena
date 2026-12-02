@@ -17,7 +17,9 @@ git pull || echo "(git pull skipped)"
 
 build() {
   echo "Building $1..."
-  docker compose up -d --build --no-deps "$1"
+  # --pull: today's security fixes of the base images (Node, nginx), not the copies cached long ago.
+  docker compose build --pull "$1"
+  docker compose up -d --no-deps "$1"
   echo "$1 updated."
 }
 

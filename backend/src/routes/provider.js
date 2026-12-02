@@ -13,6 +13,7 @@ const { providerName } = require('../lib/names');
 const hub = require('../lib/hub');
 const { audit, ipOf } = require('../lib/audit');
 const { insertLink } = require('../lib/links');
+const { createLimiter } = require('../lib/rateLimit');
 
 const router = express.Router();
 
@@ -24,10 +25,17 @@ function trusted(req, res) {
 }
 
 const CLIENTS_PER_DAY = () => Number(process.env.CLIENTS_PER_DAY || 100);
+const LINK_REQUESTS_PER_DAY = () => Number(process.env.LINK_REQUESTS_PER_DAY || 30);
+
+// Asking "is there an account with this username?" again and again.
+const lookups = createLimiter({ windowMs: 10 * 60 * 1000, limit: 120 });
+const slowDown = (res) => res.status(429).json({ error: 'Too many attempts. Try again in a few minutes.', code: 'rate_limited' });
 
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
 router.get('/username', (req, res) => {
+  if (lookups.blocked(req.user.id)) return slowDown(res);
+  lookups.fail(req.user.id);
   const username = A.normUsername(req.query.u);
   const valid = A.validUsername(username);
   const taken = valid && !!getDb().prepare('SELECT 1 FROM accounts WHERE username = ?').get(username);
@@ -47,6 +55,8 @@ router.post('/clients', (req, res) => {
   const venueId = validId(req.body?.venue_id) ? req.body.venue_id : null;
   const db = getDb();
   if (db.prepare('SELECT 1 FROM accounts WHERE username = ?').get(username)) {
+    if (lookups.blocked(req.user.id)) return slowDown(res);
+    lookups.fail(req.user.id);
     return res.status(409).json({ error: 'This username is taken.', code: 'taken' });
   }
   if (venueId) {
@@ -134,8 +144,15 @@ router.post('/links', (req, res) => {
   if (!trusted(req, res)) return;
   const username = A.normUsername(req.body?.username);
   const db = getDb();
+  const dayAgo = new Date(Date.now() - 86400000).toISOString();
+  const asked = db.prepare("SELECT COUNT(*) AS c FROM audit_log WHERE actor_id = ? AND action = 'link_request' AND at > ?").get(req.user.id, dayAgo).c;
+  if (asked >= LINK_REQUESTS_PER_DAY()) return res.status(429).json({ error: 'Daily limit of requests reached.', code: 'daily_limit' });
+  if (lookups.blocked(req.user.id)) return slowDown(res);
   const client = db.prepare("SELECT * FROM accounts WHERE username = ? AND kind = 'client'").get(username);
-  if (!client) return res.status(404).json({ error: 'No client account with this username.', code: 'not_found' });
+  if (!client) {
+    lookups.fail(req.user.id);
+    return res.status(404).json({ error: 'No client account with this username.', code: 'not_found' });
+  }
   const existing = db.prepare('SELECT * FROM links WHERE provider_id = ? AND client_id = ?').get(req.user.id, client.id);
   if (existing?.status === 'active') return res.status(409).json({ error: 'Already your client.', code: 'already_linked' });
   if (existing?.status === 'pending') return res.status(409).json({ error: 'A request is already waiting for this client.', code: 'already_requested' });

@@ -197,7 +197,24 @@ function updateRow(db, table, row) {
   );
 }
 
-function applyOne(db, user, m, ctx) {
+// How many records one account may hold: far above what a real business needs,
+// and very little until the email address is confirmed.
+const BUSINESS_TABLES = ['venues', 'appointments', 'appointment_notes', 'client_notes', 'plans', 'plan_items', 'payment_plans', 'payments'];
+
+function recordsLeft(db, user) {
+  const env = (name, def) => Number(process.env[name] || def);
+  const limit =
+    user.trusted === false
+      ? env('MAX_RECORDS_UNCONFIRMED', 100)
+      : user.kind === 'provider'
+        ? env('MAX_RECORDS_PER_BUSINESS', 200000)
+        : env('MAX_RECORDS_PER_CLIENT', 5000);
+  const count = (table, column) => db.prepare(`SELECT COUNT(*) AS c FROM ${table} WHERE ${column} = ?`).get(user.id).c;
+  const used = user.kind === 'provider' ? BUSINESS_TABLES.reduce((n, t) => n + count(t, 'provider_id'), 0) : count('appointment_notes', 'author_id');
+  return limit - used;
+}
+
+function applyOne(db, user, m, ctx, quota) {
   const table = m?.table;
   const spec = TABLES[table];
   if (!spec || !validId(m.id)) return { table, id: m?.id, status: 'invalid' };
@@ -215,6 +232,7 @@ function applyOne(db, user, m, ctx) {
     const c = spec.create ? spec.create(db, user, fields, m.id) : null;
     if (!c) return { ...base, status: 'forbidden', row: null };
     if (c.status) return { ...base, status: c.status, row: null };
+    if (quota.left() <= 0) return { ...base, status: 'forbidden', row: null };
 
     const row = { id: m.id, is_deleted: 0, created_at: validIso(fields.created_at) ? new Date(fields.created_at).toISOString() : nowIso() };
     for (const col of Object.keys(spec.scope)) {
@@ -238,6 +256,7 @@ function applyOne(db, user, m, ctx) {
     row.seq = nextSeq();
     row.fts = JSON.stringify(fts);
     insertRow(db, table, row);
+    quota.use();
     spec.afterWrite?.(ctx, null, row);
     auditChange(ctx, table, row, 'create', Object.keys(fts));
     ctx.affect(spec.audience(db, row));
@@ -311,12 +330,14 @@ function push(user, mutations, opts = {}) {
   const list = Array.isArray(mutations) ? mutations.slice(0, MAX_MUTATIONS) : [];
   const effects = makeEffects();
   const results = [];
+  let left = null; // counted once, and only when something is created
+  const quota = { left: () => (left ??= recordsLeft(db, user)), use: () => (left -= 1) };
   db.transaction(() => {
     for (const m of list) {
       const local = makeEffects();
       const ctx = makeCtx(db, user, local, opts.ip || null);
       try {
-        const result = db.transaction(() => applyOne(db, user, m, ctx))();
+        const result = db.transaction(() => applyOne(db, user, m, ctx, quota))();
         results.push(result);
         for (const id of local.affected) effects.affected.add(id);
         effects.notifications.push(...local.notifications);

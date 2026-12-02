@@ -32,8 +32,8 @@ const useAuthStore = create((set, get) => ({
   loading: true,
 
   /** kind: 'provider' | 'client' | undefined (the web version accepts either). username may be an email. */
-  async login(kind, username, password) {
-    const user = await api('/api/auth/login', { method: 'POST', body: { kind, username, password, platform: platform() } });
+  async login(kind, username, password, code) {
+    const user = await api('/api/auth/login', { method: 'POST', body: { kind, username, password, code, platform: platform() } });
     return signedIn(set, user);
   },
 
@@ -66,6 +66,8 @@ const useAuthStore = create((set, get) => ({
 
   async completeReset(email, code, password) {
     const user = await api('/api/auth/reset/complete', { method: 'POST', body: { email, code, password, platform: platform() } });
+    // Accounts with two-step sign-in sign in normally after the reset.
+    if (user.signin) return { signin: true };
     return signedIn(set, user);
   },
 

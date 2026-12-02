@@ -18,6 +18,7 @@ import { errorText } from '../../lib/errors';
 import { recordView } from '../../lib/auditViews';
 import { openExternal } from '../../lib/native';
 import Connection from '../../components/Connection';
+import { canAdmin } from '../../lib/people';
 import useUi, { ask, toast } from '../../store/uiStore';
 
 const TABS = ['overview', 'appointments', 'notes', 'plan', 'payments'];
@@ -124,6 +125,8 @@ function Overview({ link, profile, name }) {
   const navigate = useNavigate();
   const p = profile || {};
   const venue = venues.find((c) => c.id === link.venue_id);
+  // After the client's first sign-in the details are theirs (administrators excepted).
+  const canEdit = !link.client_activated || canAdmin(me);
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
@@ -144,9 +147,11 @@ function Overview({ link, profile, name }) {
                 {link.provider_archived ? <Badge>{t('clients.archived')}</Badge> : null}
               </div>
             </div>
-            <Button size="sm" variant="secondary" icon="edit" onClick={() => setEditing(true)}>
-              <span className="hidden sm:inline">{t('common.edit')}</span>
-            </Button>
+            {canEdit && (
+              <Button size="sm" variant="secondary" icon="edit" onClick={() => setEditing(true)}>
+                <span className="hidden sm:inline">{t('common.edit')}</span>
+              </Button>
+            )}
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
             {p.phone && (
@@ -174,6 +179,7 @@ function Overview({ link, profile, name }) {
             <Row icon="pin" label={t('profile.address')} value={[p.address, p.city].filter(Boolean).join(', ')} />
           </div>
           {!p.phone && !p.email && !p.address && !p.city && <p className="px-2 pb-2 text-sm text-neutral-500">{t('clients.noInfoYet')}</p>}
+          {!canEdit && <p className="px-2 pb-2 pt-1 text-xs text-neutral-500">{t('clients.theirDetails')}</p>}
         </Card>
 
       </div>
@@ -265,7 +271,7 @@ function Access({ link, name }) {
             <Icon name="check-circle" size={18} className="text-emerald-500" />
             {t('access.active')}
           </p>
-          {me?.is_admin ? (
+          {canAdmin(me) ? (
             <>
               <Button variant="secondary" className="w-full" icon="key" busy={busy} onClick={reset}>
                 {t('access.reset')}

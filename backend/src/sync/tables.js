@@ -38,6 +38,8 @@ function activeLink(db, providerId, clientId) {
     .get(providerId, clientId);
 }
 
+const hasSignedIn = (db, accountId) => !!db.prepare('SELECT activated_at FROM accounts WHERE id = ?').get(accountId)?.activated_at;
+
 const ids = (rows, col) => rows.map((r) => r[col]);
 const activeClientsOf = (db, providerId) => ids(db.prepare(ACTIVE_CLIENTS_OF).all(providerId), 'client_id');
 const activeProvidersOf = (db, clientId) => ids(db.prepare(ACTIVE_PROVIDERS_OF).all(clientId), 'provider_id');
@@ -112,9 +114,14 @@ const TABLES = {
     pull: (user) => (isClient(user) ? ['id = ?', [user.id]] : [`id IN (${ACTIVE_OR_REMOVED_CLIENTS_OF})`, [user.id]]),
     // Created by the server together with the account.
     create: () => null,
+    // A business fills in the details of a client it adds. Once that person has
+    // signed in, the details are theirs: only they (and administrators) change
+    // them — one business must not rewrite what others see.
     writable: (db, user, row) => {
       if (row.id === user.id) return Object.keys(TABLES.client_profiles.fields);
-      if (isProvider(user) && activeLink(db, user.id, row.id)) return Object.keys(TABLES.client_profiles.fields);
+      if (isProvider(user) && activeLink(db, user.id, row.id) && (user.is_admin || !hasSignedIn(db, row.id))) {
+        return Object.keys(TABLES.client_profiles.fields);
+      }
       return null;
     },
     audience: (db, row) => [row.id, ...activeProvidersOf(db, row.id)],
@@ -500,7 +507,7 @@ const INDEXES = {
   links: ['provider_id', 'client_id'],
   venues: ['provider_id'],
   appointments: ['provider_id', 'client_id'],
-  appointment_notes: ['provider_id', 'client_id', 'appointment_id'],
+  appointment_notes: ['provider_id', 'client_id', 'appointment_id', 'author_id'],
   client_notes: ['provider_id', 'client_id'],
   plans: ['provider_id', 'client_id'],
   plan_items: ['provider_id', 'client_id', 'plan_id'],

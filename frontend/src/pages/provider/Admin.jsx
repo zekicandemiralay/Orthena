@@ -13,6 +13,8 @@ import { ask, toast } from '../../store/uiStore';
 import { suggestUsername, USERNAME_RE } from '../../lib/people';
 import { auditLine } from '../../lib/auditText';
 import DocText from '../../components/DocText';
+import TwoStepSetup from '../../components/TwoStep';
+import useAuthStore from '../../store/authStore';
 
 // Admin providers: provider accounts, clients' password resets, the audit log
 // and the KVKK texts. Online only — account administration, not synced data.
@@ -21,11 +23,29 @@ const TABS = ['providers', 'clients', 'reports', 'audit', 'kvkk'];
 
 export default function Admin() {
   const { t } = useTranslation();
+  const me = useMe();
+  const logout = useAuthStore((s) => s.logout);
   const [params, setParams] = useSearchParams();
   const tab = TABS.includes(params.get('tab')) ? params.get('tab') : 'providers';
   const [adding, setAdding] = useState(false);
   const [reload, setReload] = useState(0);
   const go = (next, extra = {}) => setParams({ tab: next, ...extra }, { replace: true });
+
+  // Administration needs two-step sign-in: set it up first, or sign in with it.
+  if (me?.admin_2fa === 'setup' || me?.admin_2fa === 'verify') {
+    return (
+      <>
+        <PageHeader title={t('admin.title')} back="/settings" />
+        <Page className="max-w-3xl">
+          {me.admin_2fa === 'setup' ? (
+            <TwoStepSetup />
+          ) : (
+            <EmptyState icon="shield" title={t('twoStep.verifyTitle')} text={t('twoStep.verifyText')} action={<Button onClick={() => logout()}>{t('settings.signOut')}</Button>} />
+          )}
+        </Page>
+      </>
+    );
+  }
 
   return (
     <>

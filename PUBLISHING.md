@@ -73,8 +73,10 @@ Netinternet, Veridyen, Bulutistan):
    [cloud/pull-backups.sh](cloud/pull-backups.sh) for the two one-time commands and the cron line.
 6. **GitHub** → repository → **Settings → Secrets and variables → Actions → Variables** →
    `SERVER_URL` = `https://app.orthena.app`. Every release built after this talks to production.
-7. Open `https://app.orthena.app`, sign in as the admin, accept the texts, set up the profile, and
-   in **Settings → Administration → KVKK** fill in the data controller (you).
+7. Open `https://app.orthena.app`, sign in as the admin, accept the texts, set up the profile.
+   **Settings → Administration** first asks you to set up two-step sign-in with an authenticator app
+   (keep the recovery codes in the password manager). Then in the **KVKK** tab fill in the data
+   controller (you). Never give a demo account or a store reviewer administrator rights.
 
 **Day to day:** `cd ~/Orthena && bash deploy.sh` after an update, `bash check.sh` to look
 around, `bash backup.sh` for an extra backup. The server installs security updates by itself;

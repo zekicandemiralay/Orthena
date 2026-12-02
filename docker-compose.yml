@@ -19,6 +19,8 @@ services:
       - orthena_data:/app/data
       # Encrypted backups (nightly + bash backup.sh) land here on the host.
       - ./backups:/app/backups
+    security_opt:
+      - no-new-privileges:true
     environment:
       - PORT=3011
       - DB_PATH=/app/data/orthena.db
@@ -45,6 +47,13 @@ services:
       - CLIENTS_PER_DAY=${CLIENTS_PER_DAY:-100}
       - EMAILS_PER_DAY=${EMAILS_PER_DAY:-10}
       - UNCONFIRMED_DAYS=${UNCONFIRMED_DAYS:-7}
+      # Protections. Administrators need two-step sign-in unless ADMIN_2FA=off.
+      - ADMIN_2FA=${ADMIN_2FA:-}
+      - LINK_REQUESTS_PER_DAY=${LINK_REQUESTS_PER_DAY:-30}
+      - SYNC_CHANGES_PER_10_MIN=${SYNC_CHANGES_PER_10_MIN:-3000}
+      - MAX_RECORDS_UNCONFIRMED=${MAX_RECORDS_UNCONFIRMED:-100}
+      - MAX_RECORDS_PER_BUSINESS=${MAX_RECORDS_PER_BUSINESS:-200000}
+      - MAX_RECORDS_PER_CLIENT=${MAX_RECORDS_PER_CLIENT:-5000}
       # Push notifications: browsers (Web Push), iPhone (APNs), Android (FCM).
       - VAPID_PUBLIC_KEY=${VAPID_PUBLIC_KEY:-}
       - VAPID_PRIVATE_KEY=${VAPID_PRIVATE_KEY:-}
@@ -73,6 +82,8 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "${HTTPS_PORT:-4011}:443"
     environment:

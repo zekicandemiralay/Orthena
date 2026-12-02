@@ -28,7 +28,8 @@ function blank(table) {
 function anonymize(db, account) {
   db.prepare(
     `UPDATE accounts SET status = 'deleted', username = ?, email = NULL, email_verified_at = NULL, email_confirmed_once = NULL, password_hash = NULL,
-       activation_code = NULL, activation_expires_at = NULL, join_token = NULL, is_admin = 0, deleted_at = ?
+       activation_code = NULL, activation_expires_at = NULL, join_token = NULL, is_admin = 0, deleted_at = ?,
+       totp_secret = NULL, totp_enabled_at = NULL, totp_recovery = NULL
      WHERE id = ?`
   ).run(`deleted-${account.id.slice(0, 8)}`, nowIso(), account.id);
   for (const t of ['email_codes', 'email_log', 'push_tokens', 'push_subscriptions', 'device_tokens', 'export_tokens']) {

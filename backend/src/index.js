@@ -30,12 +30,17 @@ function allowedOrigins() {
 }
 const ORIGINS = allowedOrigins();
 const DEV_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
-app.use(
-  cors({
-    credentials: true,
-    origin: (origin, cb) => cb(null, !origin || ORIGINS.has(origin) || (process.env.SECURE_COOKIE !== 'true' && DEV_ORIGIN.test(origin))),
-  })
-);
+const originAllowed = (origin) => ORIGINS.has(origin) || (process.env.SECURE_COOKIE !== 'true' && DEV_ORIGIN.test(origin));
+app.disable('x-powered-by');
+app.use(cors({ credentials: true, origin: (origin, cb) => cb(null, !origin || originAllowed(origin)) }));
+// CORS only stops another website from READING answers. A browser still sends
+// the session cookie with a request that website makes, so anything that
+// changes something is refused when it comes from a foreign origin.
+app.use((req, res, next) => {
+  const origin = req.get('origin');
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method) || !origin || originAllowed(origin)) return next();
+  res.status(403).json({ error: 'Cross-site request refused', code: 'forbidden' });
+});
 app.use(express.json({ limit: '8mb' }));
 app.use(cookieParser());
 

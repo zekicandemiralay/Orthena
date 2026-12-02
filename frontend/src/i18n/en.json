@@ -68,7 +68,7 @@
     "activateNow": "Activate it with your code",
     "tooMany": "Too many attempts. Please wait a few minutes and try again.",
     "disabled": "This account has been disabled. Please contact support.",
-    "invalid": "Wrong username or password.",
+    "invalid": "Wrong username or password. First sign-in? Use the code you were given.",
     "backToSignIn": "Back to sign in",
     "useProApp": "This is a provider account — sign in with the Orthena Pro app.",
     "useClientApp": "This is a client account — sign in with the Orthena app.",
@@ -467,7 +467,8 @@
     "archiveHint": "Archived clients are hidden from your list. Their records stay, and they keep seeing them.",
     "withdraw": "Withdraw",
     "withdrawTitle": "Withdraw the request?",
-    "withdrawMsg": "@{{username}} hasn't answered yet. The request will disappear from their app."
+    "withdrawMsg": "@{{username}} hasn't answered yet. The request will disappear from their app.",
+    "theirDetails": "This client has signed in; only they can change their details."
   },
   "client": {
     "tabs": {
@@ -857,7 +858,12 @@
     "blocked": "This client can’t be added.",
     "not_connected": "This connection has already ended.",
     "report_reason": "Please say what happened.",
-    "too_many_reports": "Too many reports today. Try again tomorrow."
+    "too_many_reports": "Too many reports today. Try again tomorrow.",
+    "common_password": "This password is too easy to guess. Choose another one.",
+    "two_step_required": "This needs two-step sign-in (Administration).",
+    "two_step_code": "Enter your verification code.",
+    "two_step_wrong": "Wrong verification code.",
+    "two_step_on": "Two-step sign-in is already on."
   },
   "audit": {
     "oneClient": "This client",
@@ -899,7 +905,9 @@
       "link_ended": "Ended a connection",
       "link_blocked": "Ended a connection and blocked",
       "report_sent": "Sent a report",
-      "report_closed": "Closed a report"
+      "report_closed": "Closed a report",
+      "two_step_enabled": "Turned on two-step sign-in",
+      "two_step_reset": "Two-step sign-in reset on the server"
     },
     "op": {
       "create": "new",
@@ -1143,5 +1151,22 @@
     "send": "Send",
     "reportSent": "Your report was sent. We will look at it.",
     "rules": "By continuing you accept the usage rules: no insults, harassment, threats, obscene or unlawful content. You can disconnect, block and report someone who bothers you; accounts that break the rules are closed."
+  },
+  "twoStep": {
+    "title": "Two-step sign-in",
+    "intro": "Administrators can renew anyone’s sign-in code, so Administration opens only with two-step sign-in. Install an authenticator app on your phone (e.g. Google Authenticator, Microsoft Authenticator) and continue.",
+    "start": "Continue",
+    "scan": "Add an account in your authenticator app and scan this code.",
+    "manual": "Can’t scan? Type this key instead:",
+    "code": "6-digit code from the app",
+    "enable": "Turn on two-step sign-in",
+    "recoveryIntro": "If you lose your phone, sign in with these recovery codes. Each works once. Keep them somewhere safe (a password manager); they are not shown again.",
+    "copy": "Copy the codes",
+    "copied": "Codes copied.",
+    "done": "I saved them, continue",
+    "verifyTitle": "Sign in again",
+    "verifyText": "For Administration, sign out and sign in again with your verification code.",
+    "codeLabel": "Verification code",
+    "codeHint": "The 6-digit code from your authenticator app, or a recovery code."
   }
 }

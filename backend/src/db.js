@@ -179,6 +179,14 @@ const BASE_COLUMNS = {
     // Set the first time an address was confirmed and never cleared: changing the address resets
     // email_verified_at, but an account that has proven a mailbox once isn't an unconfirmed sign-up.
     email_confirmed_once: 'TEXT',
+    // Two-step sign-in (administrators): lib/totp.js.
+    totp_secret: 'TEXT', // encrypted
+    totp_enabled_at: 'TEXT',
+    totp_recovery: 'TEXT', // JSON list of hashes
+    totp_last_step: 'INTEGER NOT NULL DEFAULT 0', // an app code works once
+  },
+  sessions: {
+    mfa: 'INTEGER NOT NULL DEFAULT 0', // signed in with the second step
   },
 };
 

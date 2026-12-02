@@ -168,7 +168,12 @@ const enabledFor = (platform) => (platform === 'ios' ? apnsConfigured() : platfo
 async function sendNative(notification) {
   try {
     const db = getDb();
-    const tokens = db.prepare('SELECT * FROM push_tokens WHERE account_id = ?').all(notification.recipient_id);
+    const tokens = db
+      .prepare(
+        `SELECT p.* FROM push_tokens p LEFT JOIN sessions s ON s.id = p.session_id
+         WHERE p.account_id = ? AND (s.id IS NULL OR s.revoked_at IS NULL)`
+      )
+      .all(notification.recipient_id);
     if (!tokens.length) return;
     const account = db.prepare('SELECT lang, kind FROM accounts WHERE id = ?').get(notification.recipient_id) || {};
     // Apple and Google see only "you have an update": no names, times or texts.

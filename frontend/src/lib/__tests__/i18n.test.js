@@ -36,7 +36,7 @@ const DYNAMIC = {
     'code_renewed', 'activated', 'consent_given', 'data_export', 'client_created', 'provider_created', 'link_request',
     'link_accepted', 'link_declined', 'account_disabled', 'account_enabled', 'admin_granted', 'admin_revoked', 'privacy_settings',
     'signup', 'email_verified', 'email_changed', 'password_reset_email', 'account_deleted', 'account_expired', 'joined_via_link',
-    'join_link_renewed', 'link_ended', 'link_blocked', 'report_sent', 'report_closed',
+    'join_link_renewed', 'link_ended', 'link_blocked', 'report_sent', 'report_closed', 'two_step_enabled', 'two_step_reset',
   ],
   // Every error code the server sends (backend: code: '...').
   errors: [
@@ -46,6 +46,7 @@ const DYNAMIC = {
     'no_match', 'expired', 'version_changed', 'network', 'unknown', 'challenge_failed', 'invalid_email', 'email_taken',
     'accept_required', 'wrong_code', 'verify_email', 'invalid_link', 'cooldown', 'daily_limit', 'send_failed',
     'blocked', 'not_connected', 'report_reason', 'too_many_reports',
+    'common_password', 'two_step_required', 'two_step_code', 'two_step_wrong', 'two_step_on',
   ],
 };
 const NOTIF_KINDS = [

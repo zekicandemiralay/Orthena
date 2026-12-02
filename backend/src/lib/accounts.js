@@ -13,6 +13,7 @@
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const { clearSecondFactor } = require('./totp');
 const { getDb, nextSeq, nowIso } = require('../db');
 
 const COOKIE = 'orthena_session'; // NOT "token": that's the shared Quarc login's cookie on the same host
@@ -33,6 +34,18 @@ const validUsername = (u) => USERNAME_RE.test(u);
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 const normEmail = (e) => String(e || '').trim().toLowerCase();
 const validEmail = (e) => e.length <= 254 && EMAIL_RE.test(e);
+
+// Administrators can reset anyone's sign-in, so their powers need two-step
+// sign-in (ADMIN_2FA=off turns the requirement off, for tests and first trials).
+const ADMIN_2FA_REQUIRED = () => process.env.ADMIN_2FA !== 'off';
+
+/** undefined (not an admin) | 'setup' | 'verify' (this session skipped it) | 'ok' | 'off'. */
+function adminState(account, session) {
+  if (!account.is_admin) return undefined;
+  if (!account.totp_enabled_at) return ADMIN_2FA_REQUIRED() ? 'setup' : 'off';
+  return session?.mfa ? 'ok' : 'verify';
+}
+const adminPowers = (account, session) => ['ok', 'off'].includes(adminState(account, session));
 
 /** May add clients (providers) or join businesses (clients). */
 const isTrusted = (a) => !!a && (!!a.email_verified_at || !!a.email_confirmed_once || !!a.created_by || !!a.is_admin);
@@ -81,11 +94,12 @@ function activationInfo(account) {
   };
 }
 
-const publicAccount = (a) => ({
+const publicAccount = (a, session) => ({
   id: a.id,
   username: a.username,
   kind: a.kind,
   is_admin: !!a.is_admin,
+  admin_2fa: adminState(a, session),
   lang: a.lang,
   email: a.email || null,
   email_verified: !!a.email_verified_at,
@@ -132,6 +146,7 @@ function resetActivation(db, accountId) {
        password_hash = NULL, activation_code = ?, activation_expires_at = ?, activation_attempts = 0
      WHERE id = ?`
   ).run(code, now() + ACTIVATION_DAYS() * 86400, accountId);
+  clearSecondFactor(db, accountId); // a new sign-in code also helps an admin who lost the phone
   revokeAllSessions(db, accountId);
   return db.prepare('SELECT * FROM accounts WHERE id = ?').get(accountId);
 }
@@ -163,22 +178,23 @@ function signToken(account, sid, lifetimeSecs) {
 }
 
 /** Starts a session for a successful login/activation and sets the cookie. Returns the token too. */
-function issueLogin(req, res, account, { platform, device } = {}) {
+function issueLogin(req, res, account, { platform, device, mfa = false } = {}) {
   const db = getDb();
   const sid = crypto.randomUUID();
   const t = now();
-  db.prepare('INSERT INTO sessions (id, account_id, platform, device, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?)').run(
+  db.prepare('INSERT INTO sessions (id, account_id, platform, device, created_at, last_seen_at, mfa) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
     sid,
     account.id,
     typeof platform === 'string' ? platform.slice(0, 40) : 'web',
     describeDevice(req, device),
     t,
-    t
+    t,
+    mfa ? 1 : 0
   );
   const lifetime = Math.min(SESSION_DAYS(), MAX_COOKIE_DAYS) * 86400;
   const token = signToken(account, sid, lifetime);
   res.cookie(COOKIE, token, cookieOptions(lifetime * 1000));
-  return { sid, token };
+  return { sid, token, mfa: mfa ? 1 : 0 };
 }
 
 function clearCookie(res) {
@@ -291,6 +307,8 @@ module.exports = {
   normEmail,
   validEmail,
   isTrusted,
+  adminState,
+  adminPowers,
   uniqueUsername,
   joinUrl,
   joinTokenOf,

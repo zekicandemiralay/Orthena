@@ -24,6 +24,12 @@ function createLimiter({ windowMs, limit }) {
       if (e) e.count++;
       else map.set(key, { first: Date.now(), count: 1 });
     },
+    /** Counts `n` at once (e.g. the changes in one request). */
+    add(key, n) {
+      const e = live(key);
+      if (e) e.count += n;
+      else map.set(key, { first: Date.now(), count: n });
+    },
     reset: (key) => map.delete(key),
   };
 }

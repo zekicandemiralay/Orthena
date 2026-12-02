@@ -12,6 +12,9 @@ const pow = require('../lib/pow');
 const P = require('../lib/privacy');
 const { sendCode, checkCode } = require('../lib/emailCodes');
 const { deleteAccount } = require('../lib/deletion');
+const { passwordProblem } = require('../lib/passwords');
+const totp = require('../lib/totp');
+const bcrypt = require('bcryptjs');
 
 const router = express.Router();
 
@@ -20,10 +23,27 @@ const activationLimiter = createLimiter({ windowMs: 15 * 60 * 1000, limit: 20 })
 // Sign-ups per address: a family or an office shares one, a bot farm doesn't get far.
 const signupLimiter = createLimiter({ windowMs: 60 * 60 * 1000, limit: Number(process.env.SIGNUPS_PER_HOUR || 8) });
 const resetLimiter = createLimiter({ windowMs: 15 * 60 * 1000, limit: 10 });
+// Per account, whatever address the guesses come from (a botnet has many).
+const guessLimiter = createLimiter({ windowMs: 15 * 60 * 1000, limit: 30 });
+// Someone signed in confirming their password (a stolen session must not guess it).
+const confirmLimiter = createLimiter({ windowMs: 15 * 60 * 1000, limit: 10 });
+// Sign-up answers that say "this email / username exists".
+const takenLimiter = createLimiter({ windowMs: 60 * 60 * 1000, limit: 20 });
+// Compared against when there is no such account, so both cases take as long.
+const NO_PASSWORD = bcrypt.hashSync('orthena: no such account', 11);
 
 const tooMany = (res) => res.status(429).json({ error: 'Too many attempts. Try again in a few minutes.', code: 'rate_limited' });
-const passwordProblem = (pw) =>
-  pw.length < 8 ? { error: 'Password must be at least 8 characters', code: 'short' } : pw.length > 200 ? { error: 'Password is too long', code: 'too_long' } : null;
+/** The signed-in person's current password; answers the request itself when wrong. */
+async function confirmPassword(req, res, given) {
+  if (confirmLimiter.blocked(req.user.id)) {
+    tooMany(res);
+    return false;
+  }
+  if (await A.checkPassword(String(given || ''), req.account.password_hash)) return true;
+  confirmLimiter.fail(req.user.id);
+  res.status(401).json({ error: 'Current password is wrong', code: 'wrong_password' });
+  return false;
+}
 
 /** By username, or by email when it contains "@". Deleted accounts don't exist any more. */
 function findAccount(db, ident) {
@@ -48,20 +68,36 @@ router.post('/login', async (req, res) => {
   if (loginLimiter.blocked(key)) return res.status(429).json({ error: 'Too many failed attempts. Try again in a few minutes.', code: 'rate_limited' });
 
   const account = findAccount(getDb(), username);
-  if (!account || !(await A.checkPassword(String(password), account.password_hash))) {
+  const guessKey = account ? account.id : username;
+  if (guessLimiter.blocked(guessKey)) return tooMany(res);
+  const right = (await A.checkPassword(String(password), account?.password_hash || NO_PASSWORD)) && !!account?.password_hash;
+  const failed = () => {
     loginLimiter.fail(key);
+    guessLimiter.fail(guessKey);
     if (account) audit(null, { actor: null, action: 'login_failed', target: `account:${account.id}`, ip: ipOf(req) });
-    const pending = account?.status === 'pending';
-    return res.status(401).json({ error: 'Invalid username or password', code: pending ? 'pending' : 'invalid_login' });
+  };
+  if (!right) {
+    failed();
+    // The same answer whether the account exists, waits for its first sign-in, or the password is wrong.
+    return res.status(401).json({ error: 'Invalid username or password', code: 'invalid_login' });
   }
-  loginLimiter.reset(key);
   if (account.status === 'disabled') return res.status(403).json({ error: 'This account has been disabled.', code: 'disabled' });
   if (kind && kind !== account.kind) {
     return res.status(409).json({ error: `This is a ${account.kind} account.`, code: 'wrong_kind', kind: account.kind });
   }
-  A.issueLogin(req, res, account, { platform, device });
+  if (account.totp_enabled_at) {
+    const code = String(req.body?.code || '').trim();
+    if (!code) return res.status(401).json({ error: 'Enter the code from your authenticator app.', code: 'two_step_code' });
+    if (!totp.checkSecondFactor(getDb(), account, code)) {
+      failed();
+      return res.status(401).json({ error: 'Wrong code', code: 'two_step_wrong' });
+    }
+  }
+  loginLimiter.reset(key);
+  guessLimiter.reset(guessKey);
+  const session = A.issueLogin(req, res, account, { platform, device, mfa: !!account.totp_enabled_at });
   audit(null, { actor: account, action: 'login', details: { platform: typeof platform === 'string' ? platform.slice(0, 20) : null }, ip: ipOf(req) });
-  res.json(A.publicAccount(account));
+  res.json(A.publicAccount(account, session));
 });
 
 router.post('/logout', (req, res) => {
@@ -77,7 +113,7 @@ router.post('/logout', (req, res) => {
   res.json({ ok: true });
 });
 
-router.get('/me', requireAuth, (req, res) => res.json(A.publicAccount(req.account)));
+router.get('/me', requireAuth, (req, res) => res.json(A.publicAccount(req.account, req.session)));
 
 /**
  * The device's language and time zone, for texts the server writes (push
@@ -106,22 +142,58 @@ router.post('/prefs', requireAuth, (req, res) => {
 router.post('/change-password', requireAuth, async (req, res) => {
   const { currentPassword, newPassword, signOutOthers } = req.body || {};
   if (!currentPassword || !newPassword) return res.status(400).json({ error: 'Both passwords required', code: 'required' });
-  if (String(newPassword).length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters', code: 'short' });
-  if (String(newPassword).length > 200) return res.status(400).json({ error: 'Password is too long', code: 'too_long' });
-  if (!(await A.checkPassword(String(currentPassword), req.account.password_hash))) {
-    return res.status(401).json({ error: 'Current password is wrong', code: 'wrong_password' });
-  }
+  const weak = passwordProblem(String(newPassword), { username: req.account.username, email: req.account.email || '' });
+  if (weak) return res.status(400).json(weak);
+  if (!(await confirmPassword(req, res, currentPassword))) return;
   const db = getDb();
   db.prepare('UPDATE accounts SET password_hash = ? WHERE id = ?').run(await A.hashPassword(String(newPassword)), req.user.id);
   audit(db, { actor: req.user, action: 'password_change', details: { signed_out_others: !!signOutOthers }, ip: ipOf(req) });
   if (signOutOthers) {
-    db.prepare('UPDATE sessions SET revoked_at = ? WHERE account_id = ? AND id != ? AND revoked_at IS NULL').run(
-      A.now(),
-      req.user.id,
-      req.session.id
-    );
+    // Their notification registrations go too: a lost phone must fall silent.
+    const others = db.prepare('SELECT id FROM sessions WHERE account_id = ? AND id != ? AND revoked_at IS NULL').all(req.user.id, req.session.id);
+    for (const s of others) A.revokeSession(db, s.id);
   }
   res.json({ ok: true });
+});
+
+// ---- two-step sign-in (administrators) -------------------------------------------------
+
+function adminOnly(req, res) {
+  if (req.account.is_admin && !req.account.totp_enabled_at) return true;
+  if (!req.account.is_admin) res.status(403).json({ error: 'Admin only', code: 'admin_only' });
+  else res.status(409).json({ error: 'Two-step sign-in is already on.', code: 'two_step_on' });
+  return false;
+}
+
+/** Step 1: a new secret for the authenticator app (needs the password). */
+router.post('/2fa/setup', requireAuth, async (req, res) => {
+  if (!adminOnly(req, res) || !(await confirmPassword(req, res, req.body?.password))) return;
+  const secret = totp.newSecret();
+  getDb().prepare('UPDATE accounts SET totp_secret = ? WHERE id = ?').run(totp.seal(secret), req.user.id);
+  res.json({ secret, uri: totp.uri(secret, req.account.username) });
+});
+
+/** Step 2: a code from the app proves it has the secret. Other sessions are signed out. */
+router.post('/2fa/enable', requireAuth, (req, res) => {
+  if (!adminOnly(req, res)) return;
+  const db = getDb();
+  const step = req.account.totp_secret ? totp.verify(totp.open(req.account.totp_secret), req.body?.code) : null;
+  if (!step) return res.status(400).json({ error: 'Wrong code', code: 'two_step_wrong' });
+  const recovery = totp.newRecoveryCodes();
+  db.transaction(() => {
+    db.prepare('UPDATE accounts SET totp_enabled_at = ?, totp_recovery = ?, totp_last_step = ? WHERE id = ?').run(
+      nowIso(),
+      JSON.stringify(recovery.map(totp.hashRecovery)),
+      step,
+      req.user.id
+    );
+    db.prepare('UPDATE sessions SET mfa = 1 WHERE id = ?').run(req.session.id);
+    const others = db.prepare('SELECT id FROM sessions WHERE account_id = ? AND id != ? AND revoked_at IS NULL').all(req.user.id, req.session.id);
+    for (const s of others) A.revokeSession(db, s.id);
+    audit(db, { actor: req.user, action: 'two_step_enabled', ip: ipOf(req) });
+  })();
+  const fresh = db.prepare('SELECT * FROM accounts WHERE id = ?').get(req.user.id);
+  res.json({ recovery_codes: recovery, account: A.publicAccount(fresh, { mfa: 1 }) });
 });
 
 // ---- first sign-in (activation) --------------------------------------------------------
@@ -175,8 +247,8 @@ router.post('/activation/check', (req, res) => {
 
 router.post('/activation/complete', async (req, res) => {
   const password = String(req.body?.password || '');
-  if (password.length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters', code: 'short' });
-  if (password.length > 200) return res.status(400).json({ error: 'Password is too long', code: 'too_long' });
+  const weak = passwordProblem(password, { username: A.normUsername(req.body?.username) });
+  if (weak) return res.status(400).json(weak);
   const found = findPending(req);
   if (!found.account) return res.status(found.status).json({ error: found.error, code: found.code });
   const hash = await A.hashPassword(password);
@@ -204,9 +276,9 @@ router.post('/activation/complete', async (req, res) => {
   });
   fanout(effects);
   const fresh = getDb().prepare('SELECT * FROM accounts WHERE id = ?').get(account.id);
-  A.issueLogin(req, res, fresh, { platform: req.body?.platform, device: req.body?.device });
+  const session = A.issueLogin(req, res, fresh, { platform: req.body?.platform, device: req.body?.device });
   hub.notify([account.id]);
-  res.json({ ...A.publicAccount(fresh), ...activationDetails(getDb(), fresh) });
+  res.json({ ...A.publicAccount(fresh, session), ...activationDetails(getDb(), fresh) });
 });
 
 // ---- sign up ---------------------------------------------------------------------------
@@ -235,18 +307,23 @@ router.post('/signup', async (req, res) => {
   const password = String(b.password || '');
   if (!kind || !first || !last) return res.status(400).json({ error: 'Name required', code: 'required' });
   if (!A.validEmail(email)) return res.status(400).json({ error: 'Invalid email address', code: 'invalid_email' });
-  const pw = passwordProblem(password);
+  const pw = passwordProblem(password, { email, username: A.normUsername(b.username) });
   if (pw) return res.status(400).json(pw);
   if (b.accept !== true) return res.status(400).json({ error: 'Please accept the privacy notice', code: 'accept_required' });
+  if (takenLimiter.blocked(ip)) return tooMany(res);
 
   const db = getDb();
   if (db.prepare('SELECT 1 FROM accounts WHERE email = ?').get(email)) {
+    takenLimiter.fail(ip);
     return res.status(409).json({ error: 'An account with this email already exists.', code: 'email_taken' });
   }
   let username = A.normUsername(b.username);
   if (username) {
     if (!A.validUsername(username)) return res.status(400).json({ error: 'Invalid username', code: 'invalid_username' });
-    if (db.prepare('SELECT 1 FROM accounts WHERE username = ?').get(username)) return res.status(409).json({ error: 'This username is taken.', code: 'taken' });
+    if (db.prepare('SELECT 1 FROM accounts WHERE username = ?').get(username)) {
+      takenLimiter.fail(ip);
+      return res.status(409).json({ error: 'This username is taken.', code: 'taken' });
+    }
   } else {
     username = A.uniqueUsername(db, email.split('@')[0]);
   }
@@ -263,9 +340,9 @@ router.post('/signup', async (req, res) => {
     audit(db, { actor: a, action: 'signup', clientId: kind === 'client' ? a.id : null, ip });
     return a;
   })();
-  A.issueLogin(req, res, account, { platform: b.platform, device: b.device });
+  const session = A.issueLogin(req, res, account, { platform: b.platform, device: b.device });
   const mail = await sendCode(db, account, 'verify');
-  res.status(201).json({ ...A.publicAccount(account), email_sent: !!mail.ok });
+  res.status(201).json({ ...A.publicAccount(account, session), email_sent: !!mail.ok });
 });
 
 // ---- email address ---------------------------------------------------------------------
@@ -279,7 +356,7 @@ router.post('/email/verify', requireAuth, (req, res) => {
   const at = nowIso();
   db.prepare('UPDATE accounts SET email_verified_at = ?, email_confirmed_once = COALESCE(email_confirmed_once, ?) WHERE id = ?').run(at, at, req.user.id);
   audit(db, { actor: req.user, action: 'email_verified', ip: ipOf(req) });
-  res.json(A.publicAccount(db.prepare('SELECT * FROM accounts WHERE id = ?').get(req.user.id)));
+  res.json(A.publicAccount(db.prepare('SELECT * FROM accounts WHERE id = ?').get(req.user.id), req.session));
 });
 
 router.post('/email/resend', requireAuth, async (req, res) => {
@@ -295,9 +372,7 @@ router.post('/email', requireAuth, async (req, res) => {
   const db = getDb();
   const email = A.normEmail(req.body?.email);
   if (!A.validEmail(email)) return res.status(400).json({ error: 'Invalid email address', code: 'invalid_email' });
-  if (!(await A.checkPassword(String(req.body?.password || ''), req.account.password_hash))) {
-    return res.status(401).json({ error: 'Current password is wrong', code: 'wrong_password' });
-  }
+  if (!(await confirmPassword(req, res, req.body?.password))) return;
   const other = db.prepare('SELECT id FROM accounts WHERE email = ?').get(email);
   if (other && other.id !== req.user.id) return res.status(409).json({ error: 'An account with this email already exists.', code: 'email_taken' });
   db.prepare('UPDATE accounts SET email = ?, email_verified_at = NULL WHERE id = ?').run(email, req.user.id);
@@ -305,7 +380,7 @@ router.post('/email', requireAuth, async (req, res) => {
   audit(db, { actor: req.user, action: 'email_changed', ip: ipOf(req) });
   const fresh = db.prepare('SELECT * FROM accounts WHERE id = ?').get(req.user.id);
   const mail = await sendCode(db, fresh, 'verify');
-  res.json({ ...A.publicAccount(fresh), email_sent: !!mail.ok });
+  res.json({ ...A.publicAccount(fresh, req.session), email_sent: !!mail.ok });
 });
 
 // ---- forgotten password ----------------------------------------------------------------
@@ -331,7 +406,7 @@ router.post('/reset/complete', async (req, res) => {
   const db = getDb();
   const email = A.normEmail(req.body?.email);
   const password = String(req.body?.password || '');
-  const pw = passwordProblem(password);
+  const pw = passwordProblem(password, { email });
   if (pw) return res.status(400).json(pw);
   const account = db.prepare("SELECT * FROM accounts WHERE email = ? AND email_verified_at IS NOT NULL AND status IN ('active', 'pending')").get(email);
   const result = account ? checkCode(db, account.id, 'reset', req.body?.code) : 'none';
@@ -350,17 +425,17 @@ router.post('/reset/complete', async (req, res) => {
   })();
   hub.disconnect(account.id);
   const fresh = db.prepare('SELECT * FROM accounts WHERE id = ?').get(account.id);
-  A.issueLogin(req, res, fresh, { platform: req.body?.platform, device: req.body?.device });
-  res.json(A.publicAccount(fresh));
+  // The emailed code must not get around two-step sign-in: they sign in normally.
+  if (fresh.totp_enabled_at) return res.json({ signin: true });
+  const session = A.issueLogin(req, res, fresh, { platform: req.body?.platform, device: req.body?.device });
+  res.json(A.publicAccount(fresh, session));
 });
 
 // ---- deleting the account --------------------------------------------------------------
 
 router.post('/delete-account', requireAuth, async (req, res) => {
   const db = getDb();
-  if (!(await A.checkPassword(String(req.body?.password || ''), req.account.password_hash))) {
-    return res.status(401).json({ error: 'Current password is wrong', code: 'wrong_password' });
-  }
+  if (!(await confirmPassword(req, res, req.body?.password))) return;
   if (req.account.is_admin) {
     const admins = db.prepare("SELECT COUNT(*) AS c FROM accounts WHERE kind = 'provider' AND is_admin = 1 AND status IN ('active', 'pending')").get().c;
     if (admins <= 1) return res.status(409).json({ error: "The last admin can't delete their account.", code: 'last_admin' });

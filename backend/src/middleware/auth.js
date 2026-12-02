@@ -1,4 +1,4 @@
-const { COOKIE, verifyToken, renewIfStale, clearCookie } = require('../lib/accounts');
+const { COOKIE, verifyToken, renewIfStale, clearCookie, adminPowers, isTrusted } = require('../lib/accounts');
 
 // Every error carries a `code`: the app shows its own (Turkish/English) text
 // for it; the English `error` is for logs and API users only.
@@ -20,7 +20,14 @@ function requireAuth(req, res, next) {
   }
   req.account = v.account;
   req.session = v.session;
-  req.user = { id: v.account.id, kind: v.account.kind, is_admin: !!v.account.is_admin, username: v.account.username };
+  // is_admin here means "may act as an administrator now": two-step sign-in included.
+  req.user = {
+    id: v.account.id,
+    kind: v.account.kind,
+    is_admin: adminPowers(v.account, v.session),
+    trusted: isTrusted(v.account),
+    username: v.account.username,
+  };
   if (found.via === 'cookie') renewIfStale(res, v.account, v.claims);
   next();
 }
@@ -32,7 +39,12 @@ const requireProvider = requireKind('provider');
 const requireClient = requireKind('client');
 
 function requireAdmin(req, res, next) {
-  requireProvider(req, res, () => (req.user.is_admin ? next() : res.status(403).json({ error: 'Admin only', code: 'admin_only' })));
+  requireProvider(req, res, () => {
+    if (req.user.is_admin) return next();
+    // An administrator who hasn't done the second step is told so, not "admin only".
+    const code = req.account.is_admin ? 'two_step_required' : 'admin_only';
+    res.status(403).json({ error: 'Admin only', code });
+  });
 }
 
 /**

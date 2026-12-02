@@ -5,7 +5,6 @@
 const crypto = require('crypto');
 const { sendMail } = require('./mailer');
 const { mailText } = require('./mailTexts');
-const { nameOf } = require('./names');
 
 const MINUTES = { verify: 60, reset: 30 };
 const MAX_ATTEMPTS = 6;
@@ -39,7 +38,7 @@ async function sendCode(db, account, purpose) {
   ).run(account.id, day);
 
   const lang = account.lang === 'en' ? 'en' : 'tr';
-  const { subject, text } = mailText(purpose, lang, { code, name: nameOf(db, account.id), minutes: MINUTES[purpose] });
+  const { subject, text } = mailText(purpose, lang, { code, minutes: MINUTES[purpose] });
   return (await sendMail({ to: account.email, subject, text })) ? { ok: true } : { error: 'send_failed' };
 }
 

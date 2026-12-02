@@ -33,6 +33,13 @@ Tauri 2 desktop = Orthena Pro). Port **4011** (backend 3011, dev 3911, e2e 39921
   does afterwards is announced to the ex-client (`engine.js notify`). Block: 'client' → the business can't send a
   request; 'provider' → the join link is dead for them until the business asks again. Reports (`reports` table)
   notify admins and email the KVKK contact / `SUPPORT_EMAIL`; Administration → Reports can disable accounts.
+- **Protections** (2026-12 security review; `backend/test/security.test.js`): state-changing requests with a foreign
+  `Origin` are refused (`index.js`); **administrators need two-step sign-in** (`lib/totp.js`; `req.user.is_admin`
+  means "may act as admin now"; `admin_2fa` setup/verify/ok; `ADMIN_2FA=off` only for a private test server; lost
+  phone → `tools/disable2fa.js`, or another admin renews the sign-in code); a business edits a client's profile only
+  until the client's first sign-in (admins excepted); sign-in errors never say whether an account exists; common
+  passwords refused (`lib/passwords.js`); per-account guess, storage, change-burst, lookup and link-request limits;
+  emails contain no user-typed text. The server image runs as `node` (use `exec -u node` for commands that write).
 - **Clients connect through the business's link / QR** (`/j/<token>`, `routes/join.js`, `client.js POST /join`,
   `links.via_link`), or the provider creates the account (QR + 6-digit code), or adds an existing client by
   username (client approves: `pending` → `active`). **Clients don't book themselves** in the first version.

@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { start, stop, Agent, id, iso, mut, login, activate, giveConsent, signup, lastCode, allowedOrigin } = require('./helpers');
+const { enrolAdmin, start, stop, Agent, id, iso, mut, login, activate, giveConsent, signup, lastCode, allowedOrigin } = require('./helpers');
 
 test.before(start);
 test.after(stop);
@@ -23,6 +23,13 @@ test('admin signs in; the wrong role is refused with a hint', async () => {
 
   const bad = await c.post('/api/auth/login', { username: 'admin', password: 'nope-nope', kind: 'provider' });
   assert.equal(bad.status, 401);
+
+  // Administrator powers need two-step sign-in: refused until it is set up.
+  assert.equal(S.admin.account.admin_2fa, 'setup');
+  assert.equal((await S.admin.get('/api/admin/providers')).data.code, 'two_step_required');
+  S.totp = await enrolAdmin(S.admin, 'admin-pass-1');
+  assert.equal((await S.admin.get('/api/auth/me')).data.admin_2fa, 'ok');
+  assert.equal((await S.admin.get('/api/admin/providers')).status, 200);
 });
 
 test('admin creates a provider, who activates with username + code', async () => {
@@ -406,7 +413,7 @@ test('only an admin resets a signed-in client’s password — not even the crea
   const old = new Agent();
   const l = await old.post('/api/auth/login', { username: 'ali.veli', password: 'client-pass-1', kind: 'client' });
   assert.equal(l.status, 401);
-  assert.equal(l.data.code, 'pending');
+  assert.equal(l.data.code, 'invalid_login'); // says nothing about the account
   S.pat = await activate('ali.veli', r.data.activation.code, 'client-pass-new', { consent: false });
   assert.equal((await S.pat.get('/api/auth/me')).status, 200);
   // Consent is kept across a password reset (same texts).

@@ -68,7 +68,7 @@
     "activateNow": "Kodunuzla etkinleştirin",
     "tooMany": "Çok fazla deneme. Lütfen birkaç dakika bekleyip tekrar deneyin.",
     "disabled": "Bu hesap devre dışı bırakılmış. Lütfen destekle iletişime geçin.",
-    "invalid": "Kullanıcı adı veya şifre hatalı.",
+    "invalid": "Kullanıcı adı veya şifre hatalı. İlk girişinizse size verilen kodu kullanın.",
     "backToSignIn": "Girişe dön",
     "useProApp": "Bu bir hizmet veren hesabı — Orthena Pro uygulamasıyla giriş yapın.",
     "useClientApp": "Bu bir müşteri hesabı — Orthena uygulamasıyla giriş yapın.",
@@ -467,7 +467,8 @@
     "archiveHint": "Arşivlenen müşteriler listenizde gizlenir. Kayıtları kalır ve müşteri onları görmeye devam eder.",
     "withdraw": "Geri çek",
     "withdrawTitle": "İstek geri çekilsin mi?",
-    "withdrawMsg": "@{{username}} henüz yanıt vermedi. İstek müşterinin uygulamasından kalkar."
+    "withdrawMsg": "@{{username}} henüz yanıt vermedi. İstek müşterinin uygulamasından kalkar.",
+    "theirDetails": "Bu müşteri giriş yaptı; bilgilerini yalnızca kendisi değiştirebilir."
   },
   "client": {
     "tabs": {
@@ -857,7 +858,12 @@
     "blocked": "Bu müşteri eklenemiyor.",
     "not_connected": "Bu bağlantı zaten sona ermiş.",
     "report_reason": "Lütfen ne olduğunu yazın.",
-    "too_many_reports": "Bugün çok fazla şikayet gönderdiniz. Yarın tekrar deneyin."
+    "too_many_reports": "Bugün çok fazla şikayet gönderdiniz. Yarın tekrar deneyin.",
+    "common_password": "Bu şifre çok kolay tahmin edilir. Başka bir şifre seçin.",
+    "two_step_required": "Bunun için iki adımlı giriş gerekiyor (Yönetim).",
+    "two_step_code": "Doğrulama kodunu girin.",
+    "two_step_wrong": "Doğrulama kodu yanlış.",
+    "two_step_on": "İki adımlı giriş zaten açık."
   },
   "audit": {
     "oneClient": "Bu müşteri",
@@ -899,7 +905,9 @@
       "link_ended": "Bağlantıyı sona erdirdi",
       "link_blocked": "Bağlantıyı sona erdirip engelledi",
       "report_sent": "Şikayet gönderdi",
-      "report_closed": "Bir şikayeti kapattı"
+      "report_closed": "Bir şikayeti kapattı",
+      "two_step_enabled": "İki adımlı girişi açtı",
+      "two_step_reset": "İki adımlı giriş sunucudan sıfırlandı"
     },
     "op": {
       "create": "yeni",
@@ -1143,5 +1151,22 @@
     "send": "Gönder",
     "reportSent": "Şikayetiniz iletildi. İnceleyeceğiz.",
     "rules": "Devam ederek kullanım kurallarını kabul edersiniz: hakaret, taciz, tehdit, müstehcen veya hukuka aykırı içerik yazmak yasaktır. Rahatsız eden kişiyle bağlantınızı kesebilir, onu engelleyebilir ve şikayet edebilirsiniz; kurallara uymayan hesaplar kapatılır."
+  },
+  "twoStep": {
+    "title": "İki adımlı giriş",
+    "intro": "Yöneticiler herkesin giriş kodunu yenileyebildiği için, Yönetim bölümü yalnızca iki adımlı girişle açılır. Telefonunuza bir kimlik doğrulama uygulaması kurun (ör. Google Authenticator, Microsoft Authenticator) ve devam edin.",
+    "start": "Devam et",
+    "scan": "Doğrulama uygulamanızda hesap ekleyin ve bu kare kodu okutun.",
+    "manual": "Okutamıyorsanız bu anahtarı elle girin:",
+    "code": "Uygulamadaki 6 haneli kod",
+    "enable": "İki adımlı girişi aç",
+    "recoveryIntro": "Telefonunuzu kaybederseniz bu yedek kodlarla giriş yaparsınız. Her biri bir kez çalışır. Güvenli bir yere (ör. şifre yöneticisi) kaydedin; bir daha gösterilmez.",
+    "copy": "Kodları kopyala",
+    "copied": "Kodlar kopyalandı.",
+    "done": "Kaydettim, devam et",
+    "verifyTitle": "Yeniden giriş yapın",
+    "verifyText": "Yönetim bölümü için çıkış yapıp doğrulama koduyla yeniden giriş yapın.",
+    "codeLabel": "Doğrulama kodu",
+    "codeHint": "Doğrulama uygulamanızdaki 6 haneli kod ya da bir yedek kod."
   }
 }

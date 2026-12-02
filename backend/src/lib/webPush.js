@@ -34,7 +34,12 @@ async function sendNotification(notification) {
   try {
     if (!isConfigured()) return;
     const db = getDb();
-    const subs = db.prepare('SELECT * FROM push_subscriptions WHERE account_id = ?').all(notification.recipient_id);
+    const subs = db
+      .prepare(
+        `SELECT p.* FROM push_subscriptions p LEFT JOIN sessions s ON s.id = p.session_id
+         WHERE p.account_id = ? AND (s.id IS NULL OR s.revoked_at IS NULL)`
+      )
+      .all(notification.recipient_id);
     if (!subs.length) return;
     const account = db.prepare('SELECT lang, tz FROM accounts WHERE id = ?').get(notification.recipient_id) || {};
     const msg = render(notification, account);

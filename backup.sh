@@ -29,7 +29,7 @@ fi
 
 mkdir -p backups
 chmod 700 backups 2>/dev/null || true
-FILE=$(docker compose exec -T backend node src/tools/backupTool.js backup | tail -1)
+FILE=$(docker compose exec -T -u node backend node src/tools/backupTool.js backup | tail -1)
 NAME=$(basename "$FILE")
 echo ""
 echo "Backup complete: backups/$NAME ($(du -h "backups/$NAME" | awk '{print $1}'), encrypted)"

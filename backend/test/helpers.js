@@ -118,6 +118,16 @@ async function login(username, password, kind, { consent = true } = {}) {
   return c;
 }
 
+/** Sets up two-step sign-in for a signed-in administrator, as the app does. Returns the secret and recovery codes. */
+async function enrolAdmin(agent, password) {
+  const totp = require('../src/lib/totp');
+  const setup = await agent.post('/api/auth/2fa/setup', { password });
+  if (setup.status !== 200) throw new Error(`2fa setup failed: ${setup.status} ${JSON.stringify(setup.data)}`);
+  const enabled = await agent.post('/api/auth/2fa/enable', { code: totp.codeAt(setup.data.secret, totp.stepOf()) });
+  if (enabled.status !== 200) throw new Error(`2fa enable failed: ${enabled.status} ${JSON.stringify(enabled.data)}`);
+  return { secret: setup.data.secret, recovery: enabled.data.recovery_codes };
+}
+
 /** First sign-in with a code; then acknowledges the notice / terms (unless `consent: false`). */
 async function activate(username, code, password, { consent = true } = {}) {
   const c = new Agent();
@@ -163,4 +173,4 @@ async function allowedOrigin(origin) {
 
 const baseUrl = () => base;
 
-module.exports = { start, stop, Agent, baseUrl, id, iso, mut, login, activate, giveConsent, signup, lastCode, allowedOrigin };
+module.exports = { enrolAdmin, start, stop, Agent, baseUrl, id, iso, mut, login, activate, giveConsent, signup, lastCode, allowedOrigin };
