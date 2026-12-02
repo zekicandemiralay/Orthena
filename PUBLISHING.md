@@ -405,17 +405,32 @@ API; from any computer with Node 18+:
    plan's first instalment falls due about ten days after the first run and then shows as overdue;
    that is fine for a demo.)
 
-Review notes (paste, with the two passwords; the sign-in field takes a username or an email):
+Each store entry is a separate app, so each gets its OWN review notes with only the account that
+works in that app (Play: *App access*, one instruction entry per app; App Store: *App Review
+Information*). Paste with the real passwords; the sign-in field takes a username or an email.
 
+**Orthena (client):**
 ```
-Orthena is for clients; Orthena Pro is for the businesses they book with. Both use the same server.
-The app opens in Turkish; English: Settings (Profile in Orthena) → Language → English.
+Orthena is the app for clients of a business that uses Orthena Pro. Please sign in with this demo client: a demo business has already added "Deniz Demo" and shared appointments, a plan and a payment plan.
 
-Demo business (Orthena Pro):  username: demo.pro      password: …
-Demo client (Orthena):        username: demo.client   password: …
-The two demo accounts are connected, so changes on one side appear on the other.
+Username: demo.client
+Password: …
 
-Sign-up needs an email confirmation code; please use the demo accounts.
+The app opens in Turkish; English: Profile → Language → English.
+Sign-up needs an email confirmation code, so please use the demo account.
+Account deletion: Profile → Privacy and account → Delete my account.
+The app does not process payments; it only shows the payment plans a business agrees with a client.
+```
+
+**Orthena Pro (business):**
+```
+Orthena Pro is for businesses that manage appointments, notes, plans and payments with their clients (clients use the separate app "Orthena"). Please sign in with this demo business, which already has clients and appointments.
+
+Username: demo.pro
+Password: …
+
+The app opens in Turkish; English: Settings → Language → English.
+Sign-up needs an email confirmation code, so please use the demo account.
 Account deletion: Settings → Privacy and account → Delete my account.
 The app does not process payments; it records the payment plans a business agrees with a client.
 ```
