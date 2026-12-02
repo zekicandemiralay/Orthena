@@ -125,7 +125,7 @@ Without it Android phones check for news about every 15 minutes; with it alerts 
 2. **Add app → Android**, package `com.orthena.app`; again for `com.orthena.pro`.
 3. Download `google-services.json` (after adding both, one file holds both apps). In GitHub
    secrets: `GOOGLE_SERVICES_JSON` = its base64 (`base64 -w0 google-services.json`).
-4. Project settings → **Service accounts → Generate new private key**. On QuarcNet `.env`:
+4. Project settings → **Service accounts → Generate new private key**. On the production server's `.env`:
    `FCM_SERVICE_ACCOUNT=` its base64, then `docker compose up -d backend`.
 
 ## 4. Google Play: each app
@@ -181,7 +181,7 @@ Do this twice: **Orthena** (`com.orthena.app`, file `Orthena-Play.aab`) and **Or
    `com.orthena.pro`.
 2. **Keys → +** → name "Orthena push", enable **Apple Push Notifications service (APNs)**
    (environment: Sandbox & Production) → Download `AuthKey_XXXXXXXXXX.p8` (only once!). On
-   QuarcNet `.env`: `APNS_KEY=` its base64 (`base64 -w0 AuthKey_….p8`), `APNS_KEY_ID=` the
+   the production server's `.env`: `APNS_KEY=` its base64 (`base64 -w0 AuthKey_….p8`), `APNS_KEY_ID=` the
    10-character key id, `APNS_TEAM_ID=` your Team ID, `APNS_ENV=production`; then
    `docker compose up -d backend`. One key serves both apps.
 3. <https://appstoreconnect.apple.com> → **Apps → + → New App** (twice):
