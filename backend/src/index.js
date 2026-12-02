@@ -59,6 +59,8 @@ app.use('/api/notify', require('./routes/notify'));
 app.use('/api/privacy', require('./routes/privacy'));
 app.use('/api/audit', requireAuth, require('./routes/audit'));
 app.use('/api/join', require('./routes/join'));
+// Public legal pages as plain HTML (nginx maps /privacy, /terms, /support, /delete-account here).
+app.use('/pages', require('./routes/pages'));
 
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found', code: 'not_found' }));
 

@@ -28,6 +28,7 @@ services:
       - ADMIN_USERNAME=${ADMIN_USERNAME:-admin}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
       - ADMIN_EMAIL=${ADMIN_EMAIL:-}
+      - SUPPORT_EMAIL=${SUPPORT_EMAIL:-}
       - SESSION_LIFETIME_DAYS=${SESSION_LIFETIME_DAYS:-365}
       - ACTIVATION_DAYS=${ACTIVATION_DAYS:-14}
       # Email: sign-up confirmation and password-reset codes. Without SMTP_HOST

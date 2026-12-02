@@ -157,4 +157,6 @@ async function allowedOrigin(origin) {
   return res.headers.get('access-control-allow-origin');
 }
 
-module.exports = { start, stop, Agent, id, iso, mut, login, activate, giveConsent, signup, lastCode, allowedOrigin };
+const baseUrl = () => base;
+
+module.exports = { start, stop, Agent, baseUrl, id, iso, mut, login, activate, giveConsent, signup, lastCode, allowedOrigin };

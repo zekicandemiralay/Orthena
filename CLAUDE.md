@@ -60,6 +60,15 @@ Tauri 2 desktop = Orthena Pro). Port **4011** (backend 3011, dev 3911, e2e 39921
   again); admin's own controller details / texts in `app_settings`.
 - **Email**: `lib/mailer.js` (nodemailer; no SMTP → the mail is printed `[mail] (no SMTP configured) to …` and kept in
   `outbox` — tests read the codes from there), `lib/emailCodes.js` (cooldown, daily cap, 6 attempts).
+- **Public pages as plain HTML**: `/privacy /terms /support /delete-account` are rendered by the backend
+  (`routes/pages.js` → `GET /pages/:slug`, `lib/publicPages.js`) and nginx maps exactly those four paths to it
+  (regex location in `frontend/nginx.conf`; backend down → the app shell). Reason: the app is a JS shell, store
+  reviewers / crawlers read these URLs without scripts. Turkish by default, `?lang=en` for English. Inside the apps
+  (Capacitor, client-side navigation) the same routes are still React pages (`pages/Public.jsx`). The support /
+  delete-account wording lives TWICE: i18n `public.*` and `lib/publicTexts.js` (generated copy) — the frontend test
+  `publicTexts.test.js` fails when they drift; change the JSON, then copy the `public` / `consent.*Title` keys over.
+  Contact address: admin's KVKK email, else `SUPPORT_EMAIL` (.env). The notice/terms text itself is shared
+  (`/api/privacy/texts` ↔ `P.textsOf`). CI's docker job checks the pages through nginx.
 - **Push**: SSE live; Web Push (VAPID); native `lib/push.js` APNs (ES256 JWT, http2) + FCM v1 (service account),
   tokens via `POST /api/notify/push-token` (`push_tokens`); Android also polls `/api/notify/feed` (WorkManager).
 - **Audit log** (`lib/audit.js`): synced changes (table + field NAMES), record views, sign-ins, resets, consent,

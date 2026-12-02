@@ -121,6 +121,7 @@ if [ ! -f .env ]; then
   set_env TLS_CERT_DIR "$CERT_DIR"
   set_env TLS_CERT_NAME "$DOMAIN"
   set_env ADMIN_EMAIL "$EMAIL"
+  set_env SUPPORT_EMAIL "$EMAIL"
   set_env VAPID_SUBJECT "mailto:$EMAIL"
   echo "  new .env with fresh secrets"
 else

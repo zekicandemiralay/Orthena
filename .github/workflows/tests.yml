@@ -76,8 +76,16 @@ jobs:
           test "$(curl -sk -o /dev/null -w '%{http_version}' --http2 https://localhost:4011/)" = 2
           curl -skf https://localhost:4011/api/privacy/texts | grep -q 'KVKK'
           curl -skf https://localhost:4011/api/auth/challenge | grep -q challenge
-          # The public pages the stores link to are served (by the web app).
-          for p in privacy terms support delete-account j/abc; do curl -skf "https://localhost:4011/$p" | grep -q '<div id="root">'; done
+          # The public pages the stores link to are plain HTML made by the backend (text in the
+          # page, no JavaScript needed); everything else under / is the web app.
+          curl -skf https://localhost:4011/privacy | grep -q 'Aydınlatma Metni'
+          curl -skf https://localhost:4011/privacy/ | grep -q 'Aydınlatma Metni'
+          curl -skf 'https://localhost:4011/privacy?lang=en' | grep -q 'Privacy Notice'
+          curl -skf https://localhost:4011/terms | grep -q 'Hizmet Veren Koşulları'
+          curl -skf https://localhost:4011/support | grep -q 'Şifremi unuttum'
+          curl -skf https://localhost:4011/delete-account | grep -q 'Hesabımı sil'
+          ! curl -skf https://localhost:4011/privacy | grep -q '<div id="root">'
+          curl -skf https://localhost:4011/j/abc | grep -q '<div id="root">'
 
       - name: Encrypted backup inside the container
         run: |

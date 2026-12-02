@@ -147,7 +147,8 @@ Do this twice: **Orthena** (`com.orthena.app`, file `Orthena-Play.aab`) and **Or
    **Add translation → English**), the icon `branding/store/<app>-icon-512.png`, the feature
    graphic `branding/store/<app>-feature-<tr|en>.png`, and phone screenshots (section 9).
 5. **Policy → App content** (every item must be green):
-   - **Privacy policy**: `https://app.orthena.app/privacy`
+   - **Privacy policy**: `https://app.orthena.app/privacy` (plain HTML, Turkish; for an English
+     store listing give `https://app.orthena.app/privacy?lang=en`)
    - **App access**: *All or some functionality is restricted* → add the demo accounts (section 10).
    - **Ads**: No ads.
    - **Content rating**: category *Utility, Productivity, Communication, or Other*; users can
@@ -155,7 +156,7 @@ Do this twice: **Orthena** (`com.orthena.app`, file `Orthena-Play.aab`) and **Or
    - **Target audience**: **18 and over** only.
    - **Data safety**: section 11.
    - **Account deletion**: in the app (Settings → Privacy and account → Delete my account) and on
-     the web: `https://app.orthena.app/delete-account`.
+     the web: `https://app.orthena.app/delete-account` (`?lang=en` for English).
    - **Government app**: no. **Financial features**: none (the app records payments; it doesn't
      move money). **Health**: none. **News**: no.
    - **EU Digital Services Act**: whether you are a *trader*. If you will make money from the
