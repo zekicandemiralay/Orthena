@@ -53,7 +53,10 @@ Tauri 2 desktop = Orthena Pro). Port **4011** (backend 3011, dev 3911, e2e 39921
 - **QuarcNet is private test only — never opened to the internet** (no tunnel, no port forwarding). Production runs on a
   **VPS in Turkey** (KVKK: data stays in Turkey), set up by `cloud/setup.sh` (Docker, ufw, fail2ban, Let's Encrypt via
   certbot standalone + deploy hook → `/etc/orthena/certs`, nginx unchanged). Backups reach QuarcNet by
-  `cloud/pull-backups.sh` (QuarcNet connects OUT over SSH). Repo variable `SERVER_URL` = production for releases.
+  `cloud/pull-backups.sh` (QuarcNet connects OUT over SSH; QuarcNet is in Turkey too, owner 2026-12-03). Repo variable `SERVER_URL` = production for releases.
+- **The privacy notice must stay true** (`lib/privacyTexts.js` "Transfers" / "Retention"): a new outside service,
+  location or retention period means new text + `DEFAULT_REVISION`; never claim a safeguard that isn't in place.
+  Emails to the operator carry no personal data. All backups age out after `BACKUP_KEEP_DAYS` (30).
 - **Generic native pushes**: APNs / FCM carry only "Orthena(/Pro): Yeni bir bildiriminiz var." (`messages.js generic`) —
   never names, times or texts; details come from our server when the app opens. Web Push (end-to-end encrypted),
   SSE and the Android feed poll (our own server) may carry the full text. The test checks nothing leaks.

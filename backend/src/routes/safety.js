@@ -111,15 +111,13 @@ router.post('/reports', (req, res) => {
   fanout(effects);
 
   // Also by email to the operator, so a report is seen even without opening the app. (Never fails the request.)
+  // The email names nobody and quotes nothing: the operator's mailbox may be abroad (KVKK); the details stay here.
   const to = P.loadSettings(db).controller.email || String(process.env.SUPPORT_EMAIL || '').trim();
   if (to) {
-    const who = (id) => db.prepare('SELECT username, kind FROM accounts WHERE id = ?').get(id);
-    const from = who(req.user.id);
-    const about = who(reportedId);
     sendMail({
       to,
       subject: 'Orthena: yeni şikayet',
-      text: `Yeni bir şikayet var.\n\nŞikayet eden: ${from.username} (${from.kind})\nŞikayet edilen: ${about.username} (${about.kind})\n\n${reason}\n\nİncelemek için: Orthena Pro → Ayarlar → Yönetim → Şikayetler.`,
+      text: 'Yeni bir şikayet var.\n\nAyrıntıları görmek için: Orthena Pro → Ayarlar → Yönetim → Şikayetler.',
     });
   }
   res.status(201).json({ ok: true });

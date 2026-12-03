@@ -585,10 +585,15 @@ test('backups are encrypted with BACKUP_KEY and restore only with it', async () 
     assert.ok(plain.includes(Buffer.from('ali.veli')));
     const wrong = require('crypto').randomBytes(32);
     assert.throws(() => B.decrypt(data, wrong));
-    // Only the newest BACKUP_KEEP_DAYS nightly files stay.
-    for (const d of ['2026-01-02', '2026-01-03']) fs.copyFileSync(file, path.join(dir, `nightly-${d}.db.enc`));
-    B.pruneNightly(dir, 2);
-    assert.deepEqual(fs.readdirSync(dir).sort(), ['nightly-2026-01-02.db.enc', 'nightly-2026-01-03.db.enc']);
+    // Backups older than BACKUP_KEEP_DAYS go, manual ones too; other files are left alone.
+    const copies = ['nightly-2026-01-02.db.enc', 'manual-20260103-120000.db.enc', 'manual-20260201-080000.db.enc', 'nightly-2026-02-02.db.enc', 'keep-me.txt'];
+    for (const n of copies) fs.copyFileSync(file, path.join(dir, n));
+    B.pruneBackups(dir, { keepDays: 30, now: Date.parse('2026-02-03T00:00:00Z') });
+    assert.deepEqual(fs.readdirSync(dir).sort(), ['keep-me.txt', 'manual-20260201-080000.db.enc', 'nightly-2026-02-02.db.enc']);
+    // The newest one stays however old it is; leftovers of an interrupted backup go.
+    for (const n of ['.tmp-1-2.db', 'manual-20260101-000000.db.enc.part']) fs.writeFileSync(path.join(dir, n), 'x');
+    B.pruneBackups(dir, { keepDays: 30, now: Date.now() + 2 * 60 * 60 * 1000 + 400 * 86400000 });
+    assert.deepEqual(fs.readdirSync(dir).sort(), ['keep-me.txt', 'nightly-2026-02-02.db.enc']);
   } finally {
     delete process.env.BACKUP_KEY;
     fs.rmSync(dir, { recursive: true, force: true });
@@ -917,6 +922,10 @@ test('either side can end a connection or block it, and report the other', async
   // Reports reach the admin, are limited per day, and an account can be disabled.
   assert.equal((await cli.post('/api/safety/reports', { link_id: link.id, reason: ' ' })).data.code, 'report_reason');
   assert.equal((await cli.post('/api/safety/reports', { link_id: link.id, reason: 'Rude messages' })).status, 201);
+  // The operator is told by email, which names nobody and quotes nothing.
+  const mail = require('../src/lib/mailer').outbox.findLast((m) => m.subject === 'Orthena: yeni şikayet');
+  assert.ok(mail);
+  for (const secret of ['Rude messages', cli.account.username, pro.account.username]) assert.equal(`${mail.text} ${mail.html || ''}`.includes(secret), false);
   const list = (await S.admin.get('/api/admin/reports')).data;
   assert.equal(list[0].reason, 'Rude messages');
   assert.equal(list[0].reporter.id, cli.account.id);

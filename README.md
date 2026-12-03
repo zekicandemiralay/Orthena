@@ -122,8 +122,9 @@ bash restore.sh backups/nightly-2026-12-01.db.enc
 bash check.sh                  # containers, HTTPS + HTTP/2, API, sign-up check, email, push, backups
 ```
 
-Backups run every night (`backups/nightly-YYYY-MM-DD.db.enc`, 30 kept), encrypted with
-`BACKUP_KEY`. Copy `backups/` anywhere; keep `.env` (the key) **somewhere else**, e.g. a
+Backups run every night (`backups/nightly-YYYY-MM-DD.db.enc`), encrypted with
+`BACKUP_KEY`. Nightly and manual ones are deleted after 30 days (`BACKUP_KEEP_DAYS`;
+the newest always stays). Copy `backups/` anywhere; keep `.env` (the key) **somewhere else**, e.g. a
 password manager — without it no backup can be opened. After a restore, devices notice the
 database changed and download everything again by themselves.
 

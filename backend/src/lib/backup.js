@@ -1,8 +1,9 @@
 // Encrypted backups of the whole database (medical data).
 //
-//   nightly   every night after BACKUP_HOUR_UTC: backups/nightly-YYYY-MM-DD.db.enc,
-//             the last BACKUP_KEEP_DAYS (default 30) kept
+//   nightly   every night after BACKUP_HOUR_UTC: backups/nightly-YYYY-MM-DD.db.enc
 //   manual    bash backup.sh -> backups/manual-YYYYMMDD-HHMMSS.db.enc
+//
+// Both kinds are deleted after BACKUP_KEEP_DAYS (default 30), except the newest one.
 //
 // A consistent copy is taken with SQLite's online backup (the app keeps
 // running), then encrypted with AES-256-GCM using BACKUP_KEY from .env. The
@@ -63,13 +64,49 @@ async function makeBackup(name, { db = getDb(), dir = DIR() } = {}) {
   }
 }
 
-function pruneNightly(dir = DIR(), keepDays = Number(process.env.BACKUP_KEEP_DAYS || 30)) {
-  const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^nightly-\d{4}-\d{2}-\d{2}\.db\.enc$/.test(f)).sort() : [];
-  for (const f of files.slice(0, Math.max(0, files.length - keepDays))) fs.rmSync(path.join(dir, f), { force: true });
+const DAY = 24 * 60 * 60 * 1000;
+const BACKUP_NAME = /^(?:nightly-(\d{4})-(\d{2})-(\d{2})|manual-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2}))\.db\.enc$/;
+
+/** When a backup was made, from its name (copying a file can change its date); null for other files. */
+function madeAt(name) {
+  const m = BACKUP_NAME.exec(name);
+  if (!m) return null;
+  return m[1] ? Date.UTC(m[1], m[2] - 1, m[3]) : Date.UTC(m[4], m[5] - 1, m[6], m[7], m[8], m[9]);
+}
+
+/**
+ * Deletes backups older than BACKUP_KEEP_DAYS: deleted accounts must not live on in
+ * them (the privacy notice says about 30 days). The newest one always stays, so a long
+ * run of failed backups never leaves nothing. Also removes what an interrupted backup
+ * left behind — one of those can be an unencrypted copy.
+ */
+function pruneBackups(dir = DIR(), { keepDays = Number(process.env.BACKUP_KEEP_DAYS) || 30, now = Date.now() } = {}) {
+  if (!fs.existsSync(dir)) return;
+  const names = fs.readdirSync(dir);
+  const backups = names
+    .map((name) => ({ name, at: madeAt(name) }))
+    .filter((b) => b.at !== null)
+    .sort((a, b) => b.at - a.at);
+  for (const b of backups.slice(1)) if (now - b.at > keepDays * DAY) fs.rmSync(path.join(dir, b.name), { force: true });
+  for (const name of names) {
+    if (!name.startsWith('.tmp-') && !name.endsWith('.part')) continue;
+    const stat = fs.statSync(path.join(dir, name), { throwIfNoEntry: false });
+    if (stat && now - stat.mtimeMs > 60 * 60 * 1000) fs.rmSync(path.join(dir, name), { force: true });
+  }
 }
 
 /** Once a day after BACKUP_HOUR_UTC (or as soon as a missed night is noticed). */
 function startNightlyBackups() {
+  // Old copies are deleted even when new ones can't be made.
+  const prune = () => {
+    try {
+      pruneBackups();
+    } catch (e) {
+      console.error('removing old backups failed:', e.message);
+    }
+  };
+  setTimeout(prune, 2 * 60 * 1000).unref();
+  setInterval(prune, 6 * 60 * 60 * 1000).unref();
   if (!backupKey()) {
     console.warn('BACKUP_KEY is not set: nightly backups are OFF. Set it in .env (openssl rand -base64 32).');
     return;
@@ -84,7 +121,6 @@ function startNightlyBackups() {
     running = true;
     try {
       const file = await makeBackup(name);
-      pruneNightly();
       console.log('nightly backup:', path.basename(file));
     } catch (e) {
       console.error('nightly backup failed:', e.message);
@@ -96,4 +132,4 @@ function startNightlyBackups() {
   setInterval(tick, 30 * 60 * 1000).unref();
 }
 
-module.exports = { backupKey, encrypt, decrypt, isEncrypted, makeBackup, pruneNightly, startNightlyBackups };
+module.exports = { backupKey, encrypt, decrypt, isEncrypted, makeBackup, pruneBackups, startNightlyBackups };

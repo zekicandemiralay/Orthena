@@ -7,8 +7,13 @@
 //
 // A careful starting point, NOT legal advice: have them reviewed (and check
 // whether VERBİS registration applies to you).
+//
+// "Transfers" and "Retention" describe the real deployment (server and backups in
+// Turkey, email, push, weather, update checks, 30 days of backups). KEEP THEM TRUE:
+// when any of that changes, change the texts and bump DEFAULT_REVISION. Never claim
+// a safeguard (such as a standard contract) that is not actually in place.
 
-const DEFAULT_REVISION = 1; // bump when the default texts below change: everyone is asked again
+const DEFAULT_REVISION = 2; // bump when the default texts below change: everyone is asked again
 
 const NOTICE_TR = `# Kişisel Verilerin Korunması Hakkında Aydınlatma Metni
 
@@ -34,13 +39,22 @@ Orthena sağlık verisi gibi özel nitelikli kişisel veriler için tasarlanmam�
 Hesabınızın açılması ve yönetimi, randevuların planlanması ve hatırlatılması, bildirimlerin iletilmesi, hesabınızla ilgili e-postaların (doğrulama, şifre sıfırlama) gönderilmesi, bilgi güvenliğinin sağlanması ve hukuki yükümlülüklerin yerine getirilmesi. Hukuki sebepler: sözleşmenin kurulması ve ifası (KVKK m.5/2-c), hukuki yükümlülük (m.5/2-ç) ve meşru menfaat (m.5/2-f; örneğin güvenlik kayıtları).
 
 ## Aktarım
-Verileriniz yalnızca bağlı olduğunuz hizmet verenlerle (sizi ilgilendiren kısmı), hizmetin çalışması için gereken hizmet sağlayıcılarla (sunucu barındırma, e-posta gönderimi, bildirim servisleri) veri işleyen sıfatıyla ve yasal zorunluluk hâlinde yetkili kurumlarla paylaşılır. Bir hizmet sağlayıcı yurt dışındaysa aktarım KVKK m.9'a uygun olarak (örneğin standart sözleşme ile) yapılır. Verileriniz satılmaz ve reklam için kullanılmaz. Telefonunuza Apple ve Google'ın bildirim servisleri üzerinden giden anlık bildirimler içerik taşımaz: isim, saat ya da metin yoktur, yalnızca cihazınızın bildirim adresi ve “Yeni bir bildiriminiz var” iletilir; ayrıntılar uygulamayı açtığınızda doğrudan sunucumuzdan gelir.
+Verileriniz yalnızca bağlı olduğunuz hizmet verenlerle (sizi ilgilendiren kısmı), hizmetin çalışması için gereken hizmet sağlayıcılarla ve yasal zorunluluk hâlinde yetkili kurumlarla paylaşılır. Verileriniz satılmaz ve reklam için kullanılmaz.
+
+**Türkiye'de kalanlar:** Veritabanı Türkiye'deki bir sunucuda tutulur; şifreli yedekleri bu sunucuda ve işletmecinin yine Türkiye'deki ikinci bir sunucusunda saklanır. Doğrulama ve şifre sıfırlama e-postaları Türkiye'deki bir e-posta gönderim hizmetiyle gönderilir.
+
+**Yurt dışına gidebilenler:**
+- İletişim veya destek adresimize e-posta yazarsanız adınız, e-posta adresiniz ve yazdıklarınız yurt dışındaki e-posta hizmetlerinden (ör. Google, Porkbun) geçer ve orada saklanabilir.
+- Web tarayıcısında bildirimleri açarsanız bildirimler tarayıcınızın bildirim hizmetinden (Google, Apple, Mozilla veya Microsoft) geçer. İçerik şifrelidir, bu hizmetler okuyamaz; cihazınızın bildirim adresini ve gönderim zamanını görürler.
+- Telefonunuza Apple veya Google bildirim servisiyle gönderilen anlık bildirimler isim, saat ya da metin içermez: yalnızca cihazınızın bildirim adresi ve “Yeni bir bildiriminiz var” iletilir; ayrıntılar uygulamayı açtığınızda doğrudan sunucumuzdan gelir.
+- Hava durumunu kullanırsanız yukarıda anlatılan bilgiler cihazınızdan Open-Meteo ve OpenStreetMap'e gider.
+- Mağaza dışından kurulan uygulamalar (indirilen APK, bilgisayar uygulaması) yeni sürüm olup olmadığını GitHub'a sorar; GitHub IP adresiniz gibi bağlantı bilgilerini görür.
 
 ## Toplama yöntemi
 Veriler, sizin veya hizmet verenin uygulamaya girdiği bilgilerle elektronik ortamda toplanır.
 
 ## Saklama süresi
-Hesabınız açık olduğu sürece saklanır. Hesabınızı uygulamadan silebilirsiniz (Profil → Gizlilik → Hesabımı sil): profiliniz ve giriş bilgileriniz silinir. Hizmet verenlerin sizinle ilgili tuttuğu kayıtlar, onların kendi yükümlülükleri çerçevesinde onlar tarafından saklanır. Güvenlik kayıtları en fazla iki yıl tutulur.
+Hesabınız açık olduğu sürece saklanır. Hesabınızı uygulamadan silebilirsiniz (Profil → Gizlilik → Hesabımı sil): profiliniz ve giriş bilgileriniz silinir. Hizmet verenlerin sizinle ilgili tuttuğu kayıtlar, onların kendi yükümlülükleri çerçevesinde onlar tarafından saklanır. Güvenlik kayıtları en fazla iki yıl tutulur. Silinen bilgiler, şifreli yedeklerde yaklaşık 30 gün daha kalır ve sonra yedeklerle birlikte silinir.
 
 ## Haklarınız (KVKK m.11)
 Kişisel verilerinizin işlenip işlenmediğini öğrenme, bilgi talep etme, amacını ve amacına uygun kullanılıp kullanılmadığını öğrenme, aktarıldığı üçüncü kişileri bilme, eksik veya yanlış işlenmişse düzeltilmesini, silinmesini veya yok edilmesini isteme, bu işlemlerin aktarılan kişilere bildirilmesini isteme, otomatik analiz sonucu aleyhinize bir sonuca itiraz etme ve kanuna aykırı işleme nedeniyle zarara uğramanız hâlinde zararın giderilmesini talep etme haklarına sahipsiniz.
@@ -72,13 +86,22 @@ Orthena is not designed for special categories of personal data such as health d
 Creating and running your account, scheduling appointments and reminders, delivering notifications, sending account emails (verification, password reset), keeping the service secure and meeting legal obligations. Legal grounds: entering into and performing a contract (KVKK art. 5/2-c), legal obligations (art. 5/2-ç) and legitimate interest (art. 5/2-f, e.g. security records).
 
 ## Transfers
-Your data is shared only with the providers you are connected to (what concerns you), with the service providers needed to run the service (hosting, email delivery, notification services) as data processors, and with authorities where the law requires it. Where a service provider is abroad, the transfer follows KVKK art. 9 (e.g. standard contractual clauses). Your data is never sold or used for advertising. Push notifications sent to your phone through Apple's and Google's notification services carry no content: no names, times or texts, only your device's push address and “You have a new update”; the details come straight from our server when you open the app.
+Your data is shared only with the providers you are connected to (what concerns you), with the service providers needed to run the service, and with authorities where the law requires it. Your data is never sold or used for advertising.
+
+**What stays in Turkey:** the database is on a server in Turkey; its encrypted backups are kept on that server and on a second server of the operator, also in Turkey. Verification and password-reset emails are sent through an email sending service in Turkey.
+
+**What can go abroad:**
+- If you email our contact or support address, your name, email address and message pass through, and may be stored by, email services abroad (e.g. Google, Porkbun).
+- If you turn on notifications in a web browser, they pass through your browser's notification service (Google, Apple, Mozilla or Microsoft). The content is encrypted and those services cannot read it; they see your device's push address and when something was sent.
+- Instant notifications sent to your phone through Apple's or Google's notification service contain no names, times or texts: only your device's push address and “You have a new update”; the details come straight from our server when you open the app.
+- If you use the weather, the information described above goes from your device to Open-Meteo and OpenStreetMap.
+- Apps installed outside the stores (downloaded APK, desktop app) ask GitHub whether there is a new version; GitHub sees connection details such as your IP address.
 
 ## How it is collected
 Electronically, from what you or a provider enter into the app.
 
 ## Retention
-For as long as your account exists. You can delete your account in the app (Profile → Privacy → Delete my account): your profile and sign-in data are deleted. Records a provider keeps about you are kept by that provider under their own obligations. Security records are kept for at most two years.
+For as long as your account exists. You can delete your account in the app (Profile → Privacy → Delete my account): your profile and sign-in data are deleted. Records a provider keeps about you are kept by that provider under their own obligations. Security records are kept for at most two years. Deleted information stays in encrypted backups for about 30 more days and is then deleted with them.
 
 ## Your rights (KVKK art. 11)
 You may ask whether your data is processed, request information about it and its purpose, learn who it was transferred to, have it corrected, deleted or destroyed, have those steps reported to recipients, object to a result against you from automated analysis, and claim compensation for unlawful processing.

@@ -100,12 +100,16 @@ reboot it now and then when `/var/run/reboot-required` exists (Orthena starts ag
 - The provider does **not renew automatically**: an unpaid server is suspended, then deleted. Put the
   due date in a calendar and consider paying for 12 months (cheaper) once it runs well.
 
-**KVKK and services abroad.** The database stays in Turkey. Push notifications go through Apple
-and Google, but they carry no names, times or texts — only the phone's push address and "You
-have a new update"; the details come from the server when the app opens. An email service abroad (e.g. Brevo) is a transfer of personal data
-abroad (email address, the code): under KVKK art. 9 that means signing the Board's standard
-contract with the provider and notifying the Board within 5 working days — or using a Turkish
-SMTP service instead. A short talk with a KVKK lawyer before launch is worth it.
+**KVKK and services abroad.** The database and its backups stay in Turkey (the production server,
+and QuarcNet's copies, kept 30 days). The privacy notice (`backend/src/lib/privacyTexts.js`) lists
+what can leave Turkey: mail written to the contact or support address (Porkbun forwarding, Gmail),
+browser push (encrypted content), generic phone pushes through Apple or Google, the weather
+requests and GitHub update checks of apps installed outside the stores. Report emails to the
+operator carry no personal data. **Keep the notice true:** when hosting, email, push, backups or
+any outside service changes, change the text and bump `DEFAULT_REVISION`. Naming a transfer does
+not make it lawful: KVKK art. 9 asks for a safeguard such as the Board's standard contract with
+the provider (notified within 5 working days) — or use a Turkish service instead. A talk with a
+KVKK lawyer before launch is worth it.
 
 ---
 
