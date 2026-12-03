@@ -123,9 +123,10 @@ async function enrolAdmin(agent, password) {
   const totp = require('../src/lib/totp');
   const setup = await agent.post('/api/auth/2fa/setup', { password });
   if (setup.status !== 200) throw new Error(`2fa setup failed: ${setup.status} ${JSON.stringify(setup.data)}`);
-  const enabled = await agent.post('/api/auth/2fa/enable', { code: totp.codeAt(setup.data.secret, totp.stepOf()) });
+  const code = totp.codeAt(setup.data.secret, totp.stepOf());
+  const enabled = await agent.post('/api/auth/2fa/enable', { code });
   if (enabled.status !== 200) throw new Error(`2fa enable failed: ${enabled.status} ${JSON.stringify(enabled.data)}`);
-  return { secret: setup.data.secret, recovery: enabled.data.recovery_codes };
+  return { secret: setup.data.secret, recovery: enabled.data.recovery_codes, code };
 }
 
 /** First sign-in with a code; then acknowledges the notice / terms (unless `consent: false`). */

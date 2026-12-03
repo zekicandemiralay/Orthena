@@ -53,7 +53,7 @@ test('two-step sign-in guards the administrator', async () => {
   S.admin = await login('admin', 'admin-pass-1', 'provider');
   assert.equal((await S.pro.post('/api/auth/2fa/setup', { password: 'pelin-pass-1' })).data.code, 'admin_only');
   assert.equal((await S.admin.post('/api/auth/2fa/setup', { password: 'wrong-pass-1' })).data.code, 'wrong_password');
-  const { secret, recovery } = await enrolAdmin(S.admin, 'admin-pass-1');
+  const { secret, recovery, code: used } = await enrolAdmin(S.admin, 'admin-pass-1');
   assert.equal(recovery.length, 8);
   assert.equal((await other.get('/api/auth/me')).status, 401); // other sessions are signed out
   assert.equal((await S.admin.get('/api/admin/providers')).status, 200);
@@ -63,7 +63,7 @@ test('two-step sign-in guards the administrator', async () => {
   assert.equal((await attempt(who, '10.0.0.1')).code, 'two_step_code');
   assert.equal((await attempt({ ...who, code: '000000' }, '10.0.0.1')).code, 'two_step_wrong');
   // A code works once: the one used to set it up can't be replayed, the next one works.
-  const used = totp.codeAt(secret, totp.stepOf());
+  // (The very same code: one computed now could already belong to the next 30 seconds.)
   assert.equal((await attempt({ ...who, code: used }, '10.0.0.1')).code, 'two_step_wrong');
   assert.equal((await attempt({ ...who, code: totp.codeAt(secret, totp.stepOf() + 1) }, '10.0.0.1')).admin_2fa, 'ok');
   // A recovery code works once.
